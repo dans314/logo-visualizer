@@ -179,7 +179,8 @@ body.perf.ui .exit{opacity:1}
 
     <div class="transport" id="tpLive" hidden>
       <button class="btn primary" id="liveBtn">Start live input</button>
-      <span class="msg" id="liveMsg">Uses your mic or audio interface. Choose the input in your browser or system settings.</span>
+      <select id="micSel" hidden aria-label="Audio input" style="flex:1 1 200px;min-height:44px"></select>
+      <span class="msg" id="liveMsg">Uses your mic, audio interface or a loopback device. To hear Bitwig, send its output to BlackHole (Mac) or VB-Cable (Windows) and pick that input here.</span>
     </div>
   </div>
 
@@ -211,6 +212,10 @@ body.perf.ui .exit{opacity:1}
         <label class="btn">Import presets<input type="file" id="pImport" accept=".json,application/json"></label>
       </div>
       <p class="note" id="pNote">Saved in this browser. Export them to keep a copy or move them to another computer.</p>
+      <div class="sub">Set list</div>
+      <div class="pair" style="margin-top:0"><button class="btn" id="slAdd">Add current look</button><button class="btn" id="slClear">Clear set list</button></div>
+      <div class="plist" id="slList"></div>
+      <p class="note">When the set list has looks, Next and Previous (arrow keys, Page Up and Page Down, a presentation clicker or a foot pedal) step through it in order.</p>
     </section>
 
     <section>
@@ -254,6 +259,7 @@ body.perf.ui .exit{opacity:1}
         <label class="check"><input type="checkbox" id="autoShuffle">Shuffle colors between lines</label>
         <label class="check"><input type="checkbox" id="autoDrops">Big look on drops</label>
       </div>
+      <label class="check"><input type="checkbox" id="autoDaw">Start and stop with the DAW (MIDI clock)</label>
       <div class="row">
         <label class="check"><input type="checkbox" id="autoMangle">Warp on drops</label>
         <label>Drop warp lasts<select id="autoDropBars"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
@@ -343,6 +349,13 @@ body.perf.ui .exit{opacity:1}
         <label><span class="lt">Darken image or video<button type="button" class="dice" data-r="bgDim" title="Random darkening" aria-label="Random darkening"></button></span><input type="range" id="bgDim" min="0" max="0.85" step="0.01"></label>
       </div>
       <div class="row">
+        <label>Background moves with<select id="brMode"><option value="none">Nothing</option><option value="pulse">Zoom pulse</option><option value="flash">Flash brighter</option><option value="shake">Shake</option><option value="both">Pulse and flash</option></select></label>
+        <label>Reacts to<select id="brBand"></select></label>
+      </div>
+      <div class="row">
+        <label style="grid-column:1/-1">Background reaction amount<input type="range" id="brAmt" min="0" max="1.5" step="0.01"></label>
+      </div>
+      <div class="row">
         <label class="check"><input type="checkbox" id="outline" checked>Ink outline</label>
         <label><span class="lt">Outline color<button type="button" class="dice" data-r="ink" title="Random outline color" aria-label="Random outline color"></button></span><input type="color" id="ink" value="#151515"></label>
       </div>
@@ -421,6 +434,12 @@ body.perf.ui .exit{opacity:1}
         <label>Format<select id="loopFmt"><option value="video">Video (.mp4)</option><option value="png">PNG frames (.zip)</option></select></label>
       </div>
       <button class="btn" id="loopBtn" style="width:100%;margin-top:8px">Export seamless loop</button>
+      <div class="sub">Loop library</div>
+      <div class="row" style="margin-top:0">
+        <label>Tempos (BPM)<input type="text" id="libTempos" maxlength="60" placeholder="120, 124, 128"></label>
+        <button class="btn" id="libBtn" style="align-self:end">Export library (.zip)</button>
+      </div>
+      <p class="note">One seamless loop per look (from the Looks choice above) at each tempo, as MP4s in one zip. Handy to load into Resolume or VDMX, or as a backup.</p>
       <p class="note" id="expNote">Recording starts at the playhead and runs in real time. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
       <div class="prog" id="prog" hidden>
         <div class="bar"><i id="progBar"></i></div>
@@ -431,6 +450,12 @@ body.perf.ui .exit{opacity:1}
     <section>
       <h2>Perform</h2>
       <button class="btn primary" id="perfBtn" style="width:100%">Go fullscreen</button>
+      <div class="pair">
+        <button class="btn" id="outBtn">Open output window</button>
+        <button class="btn" id="blackBtn">Blackout</button>
+      </div>
+      <p class="note" id="outMsg">The output window shows only the visuals. Drag it to the projector and double-click it for fullscreen, while you keep the controls on your laptop.</p>
+      <button class="btn" id="dlCopy" hidden style="width:100%;margin-top:8px">Download offline copy (.html)</button>
       <div class="keys">
         <kbd>Space</kbd><span>Play or pause the song</span>
         <kbd>F</kbd><span>Fullscreen on or off</span>
@@ -442,6 +467,8 @@ body.perf.ui .exit{opacity:1}
         <kbd>T</kbd><span>Tap tempo</span>
         <kbd>A</kbd><span>Autopilot on or off</span>
         <kbd>N</kbd><span>Autopilot: change now</span>
+        <kbd>B</kbd><span>Blackout (fade to black and back)</span>
+        <kbd>PgUp PgDn</kbd><span>Previous or next look (clickers and pedals)</span>
       </div>
       <p class="note">These are the starting keys. Change any of them, or add MIDI, under Key and MIDI triggers. You can also drop a song, image, video or presets file anywhere on the page.</p>
     </section>
@@ -471,6 +498,14 @@ const BANDS = [
   {id:'mix', name:'Whole mix', lo:35, hi:16000, ref:.12, dec:.18}
 ];
 const BI = Object.fromEntries(BANDS.map((b,i)=>[b.id,i]));
+/* DAW tracks: notes and CC on MIDI channel n drive anything set to "chn" */
+const TRACKS = Array.from({length:16}, (_, i) => ({id:'ch' + (i + 1), name:'DAW track ' + (i + 1) + ' (MIDI ch ' + (i + 1) + ')'}));
+/* live input channel pairs: one Bitwig bus each, through a multichannel loopback device */
+const INPAIRS = Array.from({length:8}, (_, i) => ({id:'in' + (i + 1), name:`Live input ch ${i*2 + 1}–${i*2 + 2}`}));
+const validBand = id => typeof id === 'string' && (id in BI || /^ch([1-9]|1[0-6])$/.test(id) || /^in[1-8]$/.test(id));
+const bandOptions = () => BANDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('') +
+  '<optgroup label="Audio buses (live input channels)">' + INPAIRS.map(t => `<option value="${t.id}">${t.name}</option>`).join('') + '</optgroup>' +
+  '<optgroup label="DAW tracks over MIDI">' + TRACKS.map(t => `<option value="${t.id}">${t.name}</option>`).join('') + '</optgroup>';
 const FX = ['Pulse','Wave','Glitch','Shimmer','Liquid','Echo','Shatter','Neon','Ripple','Pixel','Halftone','Strobe','Dissolve','Hologram','Still'];
 const LINE_NAMES = ['Long stroke','Left stroke','Right stroke','Small stroke'];
 const PRESETS = [
@@ -573,9 +608,9 @@ const FONTS = [
   {name:'Bebas Neue', w:400}, {name:'Anton', w:400}, {name:'Archivo', w:800}, {name:'Space Grotesk', w:700},
   {name:'Playfair Display', w:700}, {name:'Permanent Marker', w:400}, {name:'Monoton', w:400}, {name:'Rubik Mono One', w:400}
 ];
-const LOOK_KEYS = ['lines','bg','bgCol','outline','ink','glow','size','grain','sens','bgDim','mangle','mangle2','bgWarp'];
+const LOOK_KEYS = ['lines','bg','bgCol','outline','ink','glow','size','grain','sens','bgDim','mangle','mangle2','bgWarp','bgReact'];
 const MG_DEFAULT = {mode:'Off', amt:.7, band:'bass', speed:1, size:1, angle:0, cx:0, cy:0, pieces:0, punch:.5, rate:'pattern'};
-const cleanMg = (m, d) => ({mode:MANGLES.includes(m.mode) ? m.mode : d.mode, amt:num(m.amt, 0, 1.5, d.amt), band:m.band in BI ? m.band : d.band,
+const cleanMg = (m, d) => ({mode:MANGLES.includes(m.mode) ? m.mode : d.mode, amt:num(m.amt, 0, 1.5, d.amt), band:validBand(m.band) ? m.band : d.band,
   speed:num(m.speed, 0, 3, 1), size:num(m.size, .25, 4, 1), angle:num(m.angle, -180, 180, 0), cx:num(m.cx, -.5, .5, 0), cy:num(m.cy, -.5, .5, 0),
   pieces:Math.round(num(m.pieces, 0, 12, 0)), punch:num(m.punch, 0, 1, .5), rate:m.rate in RI ? m.rate : 'pattern'});
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -583,11 +618,12 @@ const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi,
 function cleanLook(c){
   const o = {};
   if (Array.isArray(c.lines) && c.lines.length === 4) o.lines = c.lines.map(l => ({
-    band: l && l.band in BI ? l.band : 'kick', fx: l && FX.includes(l.fx) ? l.fx : 'Pulse',
+    band: l && validBand(l.band) ? l.band : 'kick', fx: l && FX.includes(l.fx) ? l.fx : 'Pulse',
     amt: num(l && l.amt, 0, 2, 1), col: l && HEX.test(l.col) ? l.col : '#ffffff', rate: l && l.rate in RI ? l.rate : 'pattern'}));
   if (c.mangle && typeof c.mangle === 'object') o.mangle = cleanMg(c.mangle, MG_DEFAULT);
   if (c.mangle2 && typeof c.mangle2 === 'object') o.mangle2 = cleanMg(c.mangle2, {...MG_DEFAULT, band:'kick'});
   if (c.bgWarp != null) o.bgWarp = num(c.bgWarp, 0, 1, 0);
+  if (c.bgReact && typeof c.bgReact === 'object') o.bgReact = {mode:['none','pulse','flash','shake','both'].includes(c.bgReact.mode) ? c.bgReact.mode : 'none', band:validBand(c.bgReact.band) ? c.bgReact.band : 'kick', amt:num(c.bgReact.amt, 0, 1.5, .6)};
   if (['transparent','black','white','green','custom','media'].includes(c.bg)) o.bg = c.bg;
   if (HEX.test(c.bgCol)) o.bgCol = c.bgCol;
   if (HEX.test(c.ink)) o.ink = c.ink;
@@ -602,10 +638,11 @@ function cleanLook(c){
 
 const DEFAULT = {src:'beat', look:'look:0', lines:PRESETS[0].l.map(([band,fx,amt])=>({band,fx,amt,col:'#ffffff',rate:'pattern'})),
   bg:'transparent', bgCol:'#1a1030', outline:true, ink:'#151515', glow:.35, size:1, grain:.07, sens:.5, bgDim:.25, keepCol:false,
-  mangle:{...MG_DEFAULT}, mangle2:{...MG_DEFAULT, band:'kick'}, bgWarp:0, bgFlip:false,
+  mangle:{...MG_DEFAULT}, mangle2:{...MG_DEFAULT, band:'kick'}, bgWarp:0, bgFlip:false, bgReact:{mode:'none', band:'kick', amt:.6},
+  setlist:[], setIdx:-1, libTempos:'120, 124, 128',
   bgFit:'cover', bgZoom:1, bgX:0, bgY:0, crop:{l:0, r:0, t:0, b:0},
   txt:{title:'', sub:'', font:window.__HAS_NHD ? 'Neue Haas Display' : 'Bebas Neue', size:9, color:'#ffffff', y:86, align:'center', layer:'front', react:'pulse', band:'kick', amt:1, upper:true, spacing:4},
-  auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true, vary:'steady', match:.7, lean:0, chFx:true, chCol:true, chWarp:false, chRate:false, chGlow:true, lock:[false,false,false,false], shuffle:true, trans:'cut', dropBars:'8', picks:[]},
+  auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true, vary:'steady', match:.7, lean:0, chFx:true, chCol:true, chWarp:false, chRate:false, chGlow:true, lock:[false,false,false,false], shuffle:true, trans:'cut', dropBars:'8', picks:[], withDaw:false},
   mk:{col:'#a8d8d6', vibe:'Chill'},
   sync:false, lookCat:'Classic', batch:'cat', loopBars:'4', loopFmt:'video',
   ar:'9:16', len:'15', fps:'30', bpm:124};
@@ -634,7 +671,7 @@ try {
       if (['left','center','right'].includes(t.align)) d.align = t.align;
       if (['front','behind'].includes(t.layer)) d.layer = t.layer;
       if (['none','pulse','glow','shake','flicker'].includes(t.react)) d.react = t.react;
-      if (t.band in BI) d.band = t.band;
+      if (validBand(t.band)) d.band = t.band;
       if (typeof t.upper === 'boolean') d.upper = t.upper;
     }
     if (s.auto && typeof s.auto === 'object') {
@@ -650,11 +687,15 @@ try {
       if (['cut','beat','bar'].includes(a.trans)) d.trans = a.trans;
       if (['4','8','16'].includes(a.dropBars)) d.dropBars = a.dropBars;
       if (Array.isArray(a.picks)) d.picks = a.picks.filter(x => typeof x === 'string').slice(0, 200);
+      if (typeof a.withDaw === 'boolean') d.withDaw = a.withDaw;
       if (typeof a.pool === 'string') d.pool = a.pool;
       if (typeof a.colors === 'string') d.colors = a.colors;
     }
     if (CATS.includes(s.lookCat)) cfg.lookCat = s.lookCat;
     cfg.bgFlip = !!s.bgFlip;
+    if (Array.isArray(s.setlist)) cfg.setlist = s.setlist.filter(x => typeof x === 'string' && /^(look:\d+|preset:[\w-]+)$/.test(x)).slice(0, 100);
+    cfg.setIdx = Math.round(num(s.setIdx, -1, 99, -1));
+    if (typeof s.libTempos === 'string') cfg.libTempos = s.libTempos.slice(0, 60);
     if (s.mk && typeof s.mk === 'object') { if (HEX.test(s.mk.col)) cfg.mk.col = s.mk.col; if (typeof s.mk.vibe === 'string') cfg.mk.vibe = s.mk.vibe; }
     if (['cat','mine'].includes(s.batch)) cfg.batch = s.batch;
     if (['1','2','4','8'].includes(s.loopBars)) cfg.loopBars = s.loopBars;
@@ -700,8 +741,9 @@ uniform int uMgM[2];
 uniform vec4 uMgV[2];   // amount, energy, hit, phase
 uniform vec4 uMgC[2];   // speed, size, angle (radians), pieces (0 = change on hits)
 uniform vec3 uMgO[2];   // centre offset x, y (logo px), seed
-uniform float uBgWarp;
+uniform float uBgWarp, uFade;
 uniform int uBgFlip;
+uniform vec4 uBgR;      // background reaction: zoom, brightness, shake x, shake y
 out vec4 outC;
 float gS = 1.;
 const vec2 TILE = vec2(${TILE[0]}.,${TILE[1]}.);
@@ -725,12 +767,13 @@ float smin(float a, float b, float k){ float h = clamp(.5 + .5*(b - a)/max(k, 1e
 
 /* the background colour at a screen offset from the centre (pixels, y down) */
 vec4 bgAt(vec2 so){
-  if (uBgMode != 1) return vec4(uBg.rgb*uBg.a, uBg.a);
+  if (uBgMode != 1) return vec4(min(vec3(1.), uBg.rgb*(1. + uBgR.y))*uBg.a, uBg.a);
+  so = (so - uBgR.zw*uRes)/(1. + uBgR.x);
   vec2 cs = uBgSize*(uBgRect.zw - uBgRect.xy);
   float sc = (uBgFit == 0 ? max(uRes.x/cs.x, uRes.y/cs.y) : min(uRes.x/cs.x, uRes.y/cs.y))*uBgXf.x;
   vec2 q = (so - uBgXf.yz*uRes*.5)/sc + cs*.5;
   if (uBgFlip == 1) q.x = cs.x - q.x;
-  if (q.x >= 0. && q.y >= 0. && q.x <= cs.x && q.y <= cs.y) return vec4(texture(uBgTex, (uBgRect.xy*uBgSize + q)/uBgSize).rgb*(1. - uBgDim), 1.);
+  if (q.x >= 0. && q.y >= 0. && q.x <= cs.x && q.y <= cs.y) return vec4(min(vec3(1.), texture(uBgTex, (uBgRect.xy*uBgSize + q)/uBgSize).rgb*(1. - uBgDim)*(1. + uBgR.y)), 1.);
   return vec4(uBgFill.rgb, 1.);
 }
 float lumAt(vec2 p){
@@ -973,6 +1016,7 @@ void main(){
   if (uTxtFront == 0) bg = tx + bg*(1. - tx.a);
   outC = acc + bg*(1. - acc.a);
   if (uTxtFront == 1) outC = tx + outC*(1. - tx.a);
+  outC *= uFade;
 }`;
 
 function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -987,7 +1031,7 @@ if (gl) {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pg, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  for (const n of ['uSdf','uRes','uCenter','uFit','uTime','uOutline','uGlow','uGrain','uBg','uInk','uFocus','uE','uH','uP','uA','uSeed','uFx','uCol','uAx','uT','uBgTex','uBgMode','uBgSize','uBgDim','uBgRect','uBgFill','uBgXf','uBgFit','uTxt','uTxtOn','uTxtFront','uTxtCol','uTxtX','uTxtC','uTxtGlow','uMgM','uMgV','uMgC','uMgO','uBgWarp','uBgFlip'])
+  for (const n of ['uSdf','uRes','uCenter','uFit','uTime','uOutline','uGlow','uGrain','uBg','uInk','uFocus','uE','uH','uP','uA','uSeed','uFx','uCol','uAx','uT','uBgTex','uBgMode','uBgSize','uBgDim','uBgRect','uBgFill','uBgXf','uBgFit','uTxt','uTxtOn','uTxtFront','uTxtCol','uTxtX','uTxtC','uTxtGlow','uMgM','uMgV','uMgC','uMgO','uBgWarp','uBgFlip','uFade','uBgR'])
     U[n] = gl.getUniformLocation(pg, n);
   const ax = new Float32Array(16), tt = new Float32Array(8);
   META.lines.forEach((m, i) => { ax.set([m.c[0]*META.W, m.c[1]*META.H, m.ax[0], m.ax[1]], i*4); tt.set([m.t0, m.t1], i*2); });
@@ -1106,11 +1150,18 @@ function draw(st, time){
   gl.uniform4fv(U.uMgC, Ms.flatMap(M => [+M.speed, +M.size, M.angle*Math.PI/180, +M.pieces]));
   gl.uniform3fv(U.uMgO, Ms.flatMap((M, k) => [M.cx*676, M.cy*1205, sm[k].S]));
   gl.uniform1f(U.uBgWarp, +cfg.bgWarp); gl.uniform1i(U.uBgFlip, cfg.bgFlip ? 1 : 0);
+  gl.uniform1f(U.uFade, typeof fade !== 'undefined' ? fade.val : 1);
+  const BR = cfg.bgReact, rb = st.B ? bandOf(BR.band, st.B) : null, rh = rb ? rb.hit : 0, re2 = rb ? rb.lvl : 0, ra = +BR.amt;
+  let bz = 0, bb = 0, bx = 0, by = 0;
+  if (BR.mode === 'pulse' || BR.mode === 'both') bz = ra*(.07*rh + .02*re2);
+  if (BR.mode === 'flash' || BR.mode === 'both') bb = ra*(.7*rh + .1*re2);
+  if (BR.mode === 'shake') { const k = Math.floor(time*30); bx = (hsh(k + 1.7) - .5)*ra*.04*rh; by = (hsh(k + 9.1) - .5)*ra*.04*rh; }
+  gl.uniform4f(U.uBgR, bz, bb, bx, by);
   const T = cfg.txt, tOn = !!(T.title.trim() || T.sub.trim());
   gl.uniform1i(U.uTxtOn, tOn ? 1 : 0);
   if (tOn) {
     buildText(W, H);
-    const b = st.B ? st.B[BI[T.band]] : null, h = b ? b.hit : 0, e = b ? b.lvl : 0, a = +T.amt;
+    const b = st.B ? bandOf(T.band, st.B) : null, h = b ? b.hit : 0, e = b ? b.lvl : 0, a = +T.amt;
     let sc = 1, ox = 0, oy = 0, al = 1, glow = .25*(+cfg.glow);
     if (T.react === 'pulse') sc = 1 + a*(.09*h + .03*e);
     else if (T.react === 'shake') { const k = Math.floor(time*30); ox = (hsh(k) - .5)*a*.03*H*h; oy = (hsh(k + 7.3) - .5)*a*.03*H*h; }
@@ -1210,17 +1261,26 @@ class BeatClock {
 }
 
 /* per-line state driven by band values */
+/* DAW track states, one per MIDI channel (index 1-16) */
+const dawT = Array.from({length:17}, () => ({lvl:0, hit:0, onset:false, pend:false, cc:0, note:0, seen:0}));
+function dawTick(dt){ for (const t of dawT) { t.onset = t.pend; t.pend = false; t.hit *= Math.exp(-dt/.18); t.note *= Math.exp(-dt/.3); t.lvl = Math.max(t.cc, t.note); } }
+const quiet = {lvl:0, hit:0, onset:false};
+function bandOf(id, bands){
+  if (id && id.charCodeAt(0) === 99 && id.charCodeAt(1) === 104) return dawT[+id.slice(2)] || quiet;
+  if (id && id.charCodeAt(0) === 105 && id.charCodeAt(1) === 110) { const pr = typeof live !== 'undefined' && live && live.pairs ? live.pairs[+id.slice(2) - 1] : null; return pr ? pr.az.b[BI.mix] : quiet; }
+  return bands[BI[id]] || bands[0];
+}
 function lineState(){ return {E:new Float32Array(4), H:new Float32Array(4), P:new Float32Array(4), S:new Float32Array([11,23,37,51]), m:[{E:0, H:0, P:0, S:3}, {E:0, H:0, P:0, S:7}], B:null, focus:-1}; }
 /* bc: the beat clock when it drives the visuals, so lines with their own rate pulse at that division */
 function updateLines(st, bands, dt, rand = Math.random, bc = null){
   cfg.lines.forEach((l, i) => {
-    const b = (bc && l.rate && l.rate !== 'pattern' && bc.rate(i, l.rate)) || bands[BI[l.band]];
+    const b = (bc && l.rate && l.rate !== 'pattern' && bc.rate(i, l.rate)) || bandOf(l.band, bands);
     st.E[i] = b.lvl; st.H[i] = b.hit;
     st.P[i] += dt*(.6 + 3.5*b.lvl*Math.max(.3, +l.amt));
     if (b.onset) st.S[i] = rand()*997;
   });
   [cfg.mangle, cfg.mangle2].forEach((M, k) => {
-    const s = st.m[k], b = (bc && M.rate && M.rate !== 'pattern' && bc.rate(4 + k, M.rate)) || bands[BI[M.band]], pu = M.punch ?? .5;
+    const s = st.m[k], b = (bc && M.rate && M.rate !== 'pattern' && bc.rate(4 + k, M.rate)) || bandOf(M.band, bands), pu = M.punch ?? .5;
     s.E = b.lvl*(1.5 - pu); s.H = b.hit*(.5 + pu);
     s.P += dt*(.4 + 2.5*b.lvl*Math.max(.3, +M.amt))*(M.speed ?? 1);
     if (b.onset) s.S = Math.floor(rand()*997);
@@ -1416,17 +1476,39 @@ function seekVideo(v, t){
   });
 }
 
-async function startLive(){
+async function startLive(deviceId){
   ensureCtx();
   const msg = $('#liveMsg');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    if (live) stopLive();
+    const c = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:16}};
+    if (deviceId) c.deviceId = {exact:deviceId};
+    const stream = await navigator.mediaDevices.getUserMedia({audio:c});
     const node = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = N; node.connect(an);
-    live = {stream, node, an, buf:new Float32Array(N), az:new Analyzer(ctx.sampleRate)};
+    const tr = stream.getAudioTracks()[0], chs = Math.max(1, (tr && tr.getSettings && tr.getSettings().channelCount) || 2);
+    /* one analyser per channel pair, so each Bitwig bus can drive its own part */
+    const pairs = [];
+    if (chs >= 2) {
+      node.channelCountMode = 'explicit'; node.channelInterpretation = 'discrete';
+      const split = ctx.createChannelSplitter(chs); node.connect(split);
+      for (let k = 0; k + 1 < chs && pairs.length < 8; k += 2) {
+        const mg = ctx.createChannelMerger(2), pa = ctx.createAnalyser(); pa.fftSize = N;
+        split.connect(mg, k, 0); split.connect(mg, k + 1, 1); mg.connect(pa);
+        pairs.push({an:pa, buf:new Float32Array(N), az:new Analyzer(ctx.sampleRate)});
+      }
+    }
+    live = {stream, node, an, buf:new Float32Array(N), az:new Analyzer(ctx.sampleRate), pairs, chs};
     $('#liveBtn').textContent = 'Stop live input';
-    msg.textContent = 'Listening to ' + (stream.getAudioTracks()[0]?.label || 'your input') + '.';
+    msg.textContent = `Listening to ${tr && tr.label || 'your input'} (${chs} channel${chs > 1 ? 's' : ''}${pairs.length > 1 ? `, ${pairs.length} buses: pick "Live input ch 1–2", "ch 3–4"… under Reacts to` : ''}).`;
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
+    const sel = $('#micSel');
+    sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Input ' + (i + 1))}</option>`).join('');
+    const cur = tr && tr.getSettings ? tr.getSettings().deviceId : '';
+    if (cur) sel.value = cur;
+    sel.hidden = !devs.length;
+    ui.sync();
   } catch(e) {
-    msg.textContent = window.claude ? 'Live input is blocked on this hosted page. Open the offline copy of this tool (the .html file) in Chrome to react to live audio, or use the beat clock.' : 'No access to an audio input. Allow the microphone for this page and try again.';
+    msg.textContent = window.claude ? 'Live input is blocked on this hosted page. Open your GitHub link or the offline copy in Chrome to react to live audio, or use the beat clock.' : 'No access to an audio input. Allow the microphone for this page and try again.';
   }
 }
 function stopLive(){ if (!live) return; live.stream.getTracks().forEach(t => t.stop()); live = null; $('#liveBtn').textContent = 'Start live input'; $('#liveMsg').textContent = 'Live input stopped.'; }
@@ -1484,8 +1566,9 @@ function useStreamAudio(stream, label){
 /* ---------- canvas sizing ---------- */
 const stage = $('#stage'), stagebox = $('#stagebox');
 let fixedSize = null;
+let outSize = null;   // size of the separate output window, when it is open
 function layout(){
-  const [aw, ah] = ASPECT[cfg.ar];
+  const [aw, ah] = outSize || ASPECT[cfg.ar];
   if (perf) {
     const dpr = Math.min(2, devicePixelRatio || 1);
     stage.style.width = stage.style.height = '';
@@ -1497,7 +1580,10 @@ function layout(){
   const s = Math.min(bw/aw, bh/ah);
   const w = Math.floor(aw*s), h = Math.floor(ah*s);
   stage.style.width = w + 'px'; stage.style.height = h + 'px';
-  if (!fixedSize) { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.min(aw, Math.round(w*dpr)); cv.height = Math.min(ah, Math.round(h*dpr)); }
+  if (!fixedSize) {
+    if (outSize) { cv.width = outSize[0]; cv.height = outSize[1]; }
+    else { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.min(aw, Math.round(w*dpr)); cv.height = Math.min(ah, Math.round(h*dpr)); }
+  }
 }
 const ro = new ResizeObserver(layout); ro.observe(stagebox);
 addEventListener('resize', layout);
@@ -1632,7 +1718,7 @@ linesEl.innerHTML = LINE_NAMES.map((n, i) => `
   <div class="ln" data-i="${i}">
     <div class="lh"><span class="sw" id="sw${i}"></span><b>${n}</b><small>Line ${i + 1}</small><span class="meter"><i id="m${i}"></i></span>${diceBtn('line', i, 'settings for this line')}</div>
     <div class="lc">
-      <label><span class="lt">Reacts to${diceBtn('band', i, 'sound')}</span><select id="band${i}">${BANDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}</select></label>
+      <label><span class="lt">Reacts to${diceBtn('band', i, 'sound')}</span><select id="band${i}">${bandOptions()}</select></label>
       <label><span class="lt">Effect${diceBtn('fx', i, 'effect')}</span><select id="fx${i}">${FX.map(f => `<option>${f}</option>`).join('')}</select></label>
       <label><span class="lt">Amount${diceBtn('amt', i, 'amount')}</span><input type="range" id="amt${i}" min="0" max="2" step="0.05"></label>
       <label><span class="lt">Color${diceBtn('col', i, 'color')}</span><input type="color" id="col${i}"></label>
@@ -1656,7 +1742,7 @@ linesEl.querySelectorAll('.ln').forEach(el => {
 let mgK = 0;
 const MG = () => mgK ? cfg.mangle2 : cfg.mangle;
 $('#mgMode').innerHTML = MANGLES.map(m => `<option>${m}</option>`).join('');
-$('#mgBand').innerHTML = BANDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+$('#mgBand').innerHTML = bandOptions();
 $('#mgRate').innerHTML = RATES.map(r => `<option value="${r.id}">${r.id === 'pattern' ? 'Follow its sound' : r.name}</option>`).join('');
 const paintMgK = seg($('#mgLayer'), 'k', () => String(mgK), v => { mgK = +v; fillMg(); });
 const MG_CTL = [['mgMode','mode'],['mgBand','band'],['mgAmt','amt',1],['mgSpeed','speed',1],['mgSize','size',1],['mgAngle','angle',1],['mgCx','cx',1],['mgCy','cy',1],['mgPunch','punch',1],['mgPieces','pieces',1],['mgRate','rate']];
@@ -1706,7 +1792,14 @@ stage.addEventListener('wheel', e => { if (!adjusting || !media) return; e.preve
 
 /* text layer */
 $('#txtFont').innerHTML = FONTS.map(f => `<option>${f.name}</option>`).join('');
-$('#txtBand').innerHTML = BANDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+$('#txtBand').innerHTML = bandOptions();
+/* background reaction */
+$('#brBand').innerHTML = bandOptions();
+$('#brMode').addEventListener('change', e => { cfg.bgReact.mode = e.target.value; custom(); });
+$('#brBand').addEventListener('change', e => { cfg.bgReact.band = e.target.value; custom(); });
+$('#brAmt').addEventListener('input', e => { cfg.bgReact.amt = +e.target.value; custom(); });
+/* picking a DAW track connects MIDI */
+document.addEventListener('change', e => { if (e.target.tagName === 'SELECT' && /^ch\d/.test(e.target.value) && !midi) connectMidi(); });
 const tb = (id, key, isNum) => { const el = $('#' + id); el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { cfg.txt[key] = el.type === 'checkbox' ? el.checked : (isNum ? +el.value : el.value); if (key === 'font') loadFont(cfg.txt.font); persist(); }); };
 tb('txtTitle', 'title'); tb('txtSub', 'sub'); tb('txtFont', 'font'); tb('txtColor', 'color'); tb('txtSize', 'size', 1); tb('txtY', 'y', 1);
 tb('txtAlign', 'align'); tb('txtLayer', 'layer'); tb('txtReact', 'react'); tb('txtBand', 'band'); tb('txtSpacing', 'spacing', 1); tb('txtUpper', 'upper');
@@ -1879,13 +1972,13 @@ async function importPresets(f){
       const id = newId() + n;
       store.put({kind:'preset', id, name:nm, created:Date.now() + n, cfg:c});
       if (typeof x.key === 'string' && !RESERVED.has(x.key)) setTrigField('preset:' + id, 'key', x.key, true);
-      if (typeof x.midi === 'string' && /^[nc]:\d+:\d+$/.test(x.midi)) setTrigField('preset:' + id, 'midi', x.midi, true);
+      if (typeof x.midi === 'string' && /^[nck]:\d+:\d+$/.test(x.midi)) setTrigField('preset:' + id, 'midi', x.midi, true);
       n++;
     }
     if (d.triggers && typeof d.triggers === 'object') for (const [k, v] of Object.entries(d.triggers)) {
       if (!/^(look:\d+|act:\w+)$/.test(k) || !v || typeof v !== 'object') continue;
       if (v.key === null || (typeof v.key === 'string' && !RESERVED.has(v.key))) setTrigField(k, 'key', v.key, true);
-      if (v.midi === null || (typeof v.midi === 'string' && /^[nc]:\d+:\d+$/.test(v.midi))) setTrigField(k, 'midi', v.midi, true);
+      if (v.midi === null || (typeof v.midi === 'string' && /^[nck]:\d+:\d+$/.test(v.midi))) setTrigField(k, 'midi', v.midi, true);
     }
     store.putTrig(); renderPresets();
     $('#pNote').textContent = n ? `Imported ${n} preset${n === 1 ? '' : 's'}.` : 'No new presets in that file.';
@@ -1900,7 +1993,22 @@ const ACTIONS = [
   {id:'act:prev', name:'Previous look', key:'ArrowLeft'},
   {id:'act:tap', name:'Tap tempo', key:'t'},
   {id:'act:auto', name:'Autopilot on or off', key:'a'},
-  {id:'act:autonext', name:'Autopilot: change now', key:'n'}
+  {id:'act:autonext', name:'Autopilot: change now', key:'n'},
+  {id:'act:blackout', name:'Blackout', key:'b'}
+];
+/* knobs: a MIDI CC sets a slider */
+const KNOBS = [
+  {id:'k:glow', name:'Glow', set:v => cfg.glow = v*1.5},
+  {id:'k:size', name:'Logo size', set:v => cfg.size = .5 + v*.9},
+  {id:'k:mg1', name:'Warp 1 amount', set:v => cfg.mangle.amt = v*1.5},
+  {id:'k:mg2', name:'Warp 2 amount', set:v => cfg.mangle2.amt = v*1.5},
+  {id:'k:mgs', name:'Warp 1 speed', set:v => cfg.mangle.speed = v*3},
+  {id:'k:bgw', name:'Warp the background', set:v => cfg.bgWarp = v},
+  {id:'k:dim', name:'Darken background', set:v => cfg.bgDim = v*.85},
+  {id:'k:bra', name:'Background reaction', set:v => cfg.bgReact.amt = v*1.5},
+  ...[0,1,2,3].map(i => ({id:'k:a' + i, name:LINE_NAMES[i] + ' amount', set:v => cfg.lines[i].amt = v*2})),
+  {id:'k:sens', name:'Sensitivity', set:v => cfg.sens = v},
+  {id:'k:fade', name:'Master brightness', set:v => { fade.val = fade.target = v; }}
 ];
 const LOOK_DEFAULT_KEYS = ['1','2','3','4','5','6','7','8','9','0','-','='];
 const RESERVED = new Set([' ', 'f', 'Escape', 'Tab', 'Enter', 'Backspace', 'Delete', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'ContextMenu', 'Dead', 'Process', 'Unidentified']);
@@ -1909,7 +2017,8 @@ function getTrig(id){ const o = store.trig[id] || {}; return {key:o.key !== unde
 const trigItems = () => [
   ...PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, g:'Looks · ' + p.cat})),
   ...store.presets.map(p => ({id:'preset:' + p.id, name:p.name, g:'My presets'})),
-  ...ACTIONS.map(a => ({id:a.id, name:a.name, g:'Actions'}))];
+  ...ACTIONS.map(a => ({id:a.id, name:a.name, g:'Actions'})),
+  ...KNOBS.map(k => ({id:k.id, name:k.name, g:'Knobs (turn a MIDI knob or fader)', knob:true}))];
 function setTrigField(id, kind, val, quiet){
   if (val) for (const it of trigItems()) if (it.id !== id && getTrig(it.id)[kind] === val) store.trig[it.id] = {...(store.trig[it.id] || {}), [kind]:null};
   store.trig[id] = {...(store.trig[id] || {}), [kind]:val};
@@ -1919,6 +2028,7 @@ const KEYNAMES = {ArrowRight:'→', ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'�
 const keyLabel = k => !k ? '' : KEYNAMES[k] || (k.length === 1 ? k.toUpperCase() : k);
 const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const midiLabel = m => { if (!m) return ''; const [t, ch, n] = m.split(':'); return (t === 'n' ? NOTES[+n % 12] + (Math.floor(+n/12) - 1) : 'CC' + n) + ' ch' + ch; };
+let knobT = 0;
 const trigLabel = id => { const t = getTrig(id); return [keyLabel(t.key), midiLabel(t.midi)].filter(Boolean).join(' · '); };
 let learn = null, learnT = 0;
 function renderTrig(){
@@ -1927,8 +2037,8 @@ function renderTrig(){
     const t = getTrig(it.id), lk = learn && learn.id === it.id ? learn.kind : '';
     const head = it.g !== g ? (g = it.g, `<div class="tg">${g}</div>`) : '';
     return head + `<div class="tr"><span class="tn" title="${esc(it.name)}">${esc(it.name)}</span>` +
-      `<button class="chip${lk === 'key' ? ' on' : ''}" data-id="${esc(it.id)}" data-kind="key" aria-label="Key for ${esc(it.name)}">${lk === 'key' ? 'Press key' : (esc(keyLabel(t.key)) || '<span class="dim">Key</span>')}</button>` +
-      `<button class="chip${lk === 'midi' ? ' on' : ''}" data-id="${esc(it.id)}" data-kind="midi" aria-label="MIDI for ${esc(it.name)}">${lk === 'midi' ? 'Send MIDI' : (esc(midiLabel(t.midi)) || '<span class="dim">MIDI</span>')}</button></div>`;
+      (it.knob ? '<span></span>' : `<button class="chip${lk === 'key' ? ' on' : ''}" data-id="${esc(it.id)}" data-kind="key" aria-label="Key for ${esc(it.name)}">${lk === 'key' ? 'Press key' : (esc(keyLabel(t.key)) || '<span class="dim">Key</span>')}</button>`) +
+      `<button class="chip${lk === 'midi' ? ' on' : ''}" data-id="${esc(it.id)}" data-kind="midi" aria-label="MIDI for ${esc(it.name)}">${lk === 'midi' ? (it.knob ? 'Turn a knob' : 'Send MIDI') : (esc(midiLabel(t.midi)) || '<span class="dim">MIDI</span>')}</button></div>`;
   }).join('');
   document.querySelectorAll('#plist .pi').forEach(r => { const k = r.querySelector('.pkeys'); if (k) k.textContent = trigLabel('preset:' + r.dataset.id); });
   if ($('#pickBox').open) renderPicks();
@@ -1949,7 +2059,12 @@ function fire(id){
   else if (id.startsWith('preset:')) applyUserPreset(id.slice(7));
   else if (id === 'act:random') randomizeAll();
   else if (id === 'act:undo') undo();
-  else if (id === 'act:next' || id === 'act:prev') { const ids = lookIds(), i = ids.indexOf(cfg.look), n = ids.length; fire(ids[i < 0 ? 0 : (i + (id === 'act:next' ? 1 : n - 1)) % n]); }
+  else if (id === 'act:next' || id === 'act:prev') {
+    const d = id === 'act:next' ? 1 : -1, sl = cfg.setlist;
+    if (sl.length) { cfg.setIdx = ((cfg.setIdx < 0 ? (d > 0 ? -1 : 0) : cfg.setIdx) + d + sl.length) % sl.length; persist(); fire(sl[cfg.setIdx]); renderSet(); toast(`${cfg.setIdx + 1} of ${sl.length} · ${lookName(sl[cfg.setIdx])}`); }
+    else { const ids = lookIds(), i = ids.indexOf(cfg.look), n = ids.length; fire(ids[i < 0 ? 0 : (i + d + n) % n]); }
+  }
+  else if (id === 'act:blackout') blackout();
   else if (id === 'act:tap') { if (cfg.src !== 'beat') setSrc('beat'); tap(); }
   else if (id === 'act:auto') auto.on ? stopAuto() : startAuto();
   else if (id === 'act:autonext') autoNow();
@@ -1971,6 +2086,17 @@ async function connectMidi(){
 function onMidi(e){
   const st = e.data[0], d1 = e.data[1], d2 = e.data[2] || 0, type = st & 0xf0, ch = (st & 15) + 1;
   if (st >= 0xF8 || st === 0xF2) return onClock(st, e);
+  if (st >= 0xF0) return;
+  const T = dawT[ch];
+  if (type === 0x90 && d2 > 0) { T.pend = true; T.hit = Math.max(T.hit, .45 + .55*d2/127); T.note = Math.max(T.note, .3 + .7*d2/127); T.seen = performance.now(); }
+  if (type === 0xB0) {
+    const kc = `k:${ch}:${d1}`;
+    if (learn && learn.kind === 'midi' && learn.id.startsWith('k:')) return assign(learn.id, 'midi', kc);
+    const kn = KNOBS.find(k => getTrig(k.id).midi === kc);
+    if (kn) { kn.set(d2/127); cfg.look = null; persist(); clearTimeout(knobT); knobT = setTimeout(() => ui.fill(), 120); return; }
+    T.cc = d2/127; T.seen = performance.now();
+  }
+  if (learn && learn.kind === 'midi' && learn.id.startsWith('k:')) return;
   let code = null;
   if (type === 0x90 && d2 > 0) code = `n:${ch}:${d1}`;
   else if (type === 0xB0) { const k = ch + ':' + d1, was = ccLast[k] ?? 0; ccLast[k] = d2; if (d2 >= 64 && was < 64) code = `c:${ch}:${d1}`; }
@@ -1984,9 +2110,9 @@ $('#midiBtn').addEventListener('click', connectMidi);
 const mclk = {seen:false, running:false, ticks:0, times:[], bpm:0, lastAt:0};
 function onClock(st, e){
   const now = e.timeStamp || performance.now();
-  if (st === 0xFA) { mclk.running = true; mclk.ticks = 0; mclk.lastAt = now; if (auto.on) auto.lastBar = null; }
-  else if (st === 0xFB) { mclk.running = true; mclk.lastAt = now; }
-  else if (st === 0xFC) mclk.running = false;
+  if (st === 0xFA) { mclk.running = true; mclk.ticks = 0; mclk.lastAt = now; if (auto.on) auto.lastBar = null; if (cfg.auto.withDaw && !auto.on) startAuto(); }
+  else if (st === 0xFB) { mclk.running = true; mclk.lastAt = now; if (cfg.auto.withDaw && !auto.on) startAuto(); }
+  else if (st === 0xFC) { mclk.running = false; if (cfg.auto.withDaw && auto.on) stopAuto(); }
   else if (st === 0xF2) { mclk.ticks = ((e.data[2] << 7) | e.data[1])*6; if (auto.on) auto.lastBar = null; }
   else if (st === 0xF8) {
     mclk.seen = true; if (mclk.running) mclk.ticks++;
@@ -2121,6 +2247,69 @@ ab('autoDrops', 'drops', 'b'); ab('autoMangle', 'mangle', 'b'); ab('autoShuffle'
 ['chFx','chCol','chGlow','chWarp','chRate'].forEach(k => ab(k, k, 'b'));
 [0,1,2,3].forEach(i => $('#lock' + i).addEventListener('change', e => { cfg.auto.lock[i] = e.target.checked; persist(); }));
 
+/* blackout: fade the whole picture to black and back */
+const fade = {val:1, target:1};
+function blackout(){ fade.target = fade.target > .5 ? 0 : 1; $('#blackBtn').classList.toggle('live', fade.target === 0); $('#blackBtn').textContent = fade.target === 0 ? 'Bring it back' : 'Blackout'; }
+$('#blackBtn').addEventListener('click', blackout);
+
+/* output window: only the visuals, for the projector, while the controls stay here */
+let outWin = null, outPoll = 0;
+function closeOutput(){ outWin = null; outSize = null; clearInterval(outPoll); $('#outBtn').textContent = 'Open output window'; layout(); }
+function openOutput(){
+  if (outWin && !outWin.closed) { outWin.close(); closeOutput(); return; }
+  let w = null;
+  try { w = window.open('', 'logoviz-output', 'popup,width=1280,height=720'); } catch(e) {}
+  if (!w) { $('#outMsg').textContent = window.claude ? 'Pop-up windows are blocked on this hosted page. Use your GitHub link or the offline copy for the output window, or go fullscreen here.' : 'The browser blocked the pop-up. Allow pop-ups for this page and try again.'; return; }
+  outWin = w;
+  w.document.open();
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Logo output</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;display:block}body.idle{cursor:none}</style></head><body><video autoplay muted playsinline></video></body></html>');
+  w.document.close();
+  const v = w.document.querySelector('video');
+  v.srcObject = cv.captureStream(60); v.play().catch(() => {});
+  const fit = () => { const d = Math.min(2, w.devicePixelRatio || 1); outSize = [Math.min(3840, Math.round(w.innerWidth*d)), Math.min(2160, Math.round(w.innerHeight*d))]; layout(); };
+  w.addEventListener('resize', fit); fit();
+  w.addEventListener('dblclick', () => { const de = w.document.documentElement; (w.document.fullscreenElement ? w.document.exitFullscreen() : de.requestFullscreen()).catch(() => {}); });
+  w.addEventListener('keydown', e => onKey(e));
+  let idle = 0; w.addEventListener('mousemove', () => { w.document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => w.document.body.classList.add('idle'), 1500); });
+  outPoll = setInterval(() => { if (!outWin || outWin.closed) closeOutput(); }, 1000);
+  $('#outBtn').textContent = 'Close output window';
+  $('#outMsg').textContent = 'Output window open. Drag it to the projector and double-click it for fullscreen. Keys work in either window.';
+}
+$('#outBtn').addEventListener('click', openOutput);
+addEventListener('pagehide', () => { if (outWin && !outWin.closed) outWin.close(); });
+
+/* set list: Next and Previous walk through it in order */
+const lookName = id => id.startsWith('look:') ? (PRESETS[+id.slice(5)] || {}).name || 'Look' : (store.presets.find(p => 'preset:' + p.id === id) || {}).name || 'Missing preset';
+function renderSet(){
+  const el = $('#slList'), sl = cfg.setlist;
+  if (!sl.length) { el.innerHTML = '<p class="empty">Empty. Pick a look, then press Add current look. Repeat for each song.</p>'; return; }
+  el.innerHTML = sl.map((id, i) => `<div class="pi" data-i="${i}"><span class="pkeys" style="min-width:22px;text-align:right">${i + 1}</span><button class="pname" data-act="go" aria-pressed="${i === cfg.setIdx}">${esc(lookName(id))}</button><button class="mini" data-act="up" aria-label="Move up">↑</button><button class="mini" data-act="down" aria-label="Move down">↓</button><button class="mini" data-act="rm" aria-label="Remove">×</button></div>`).join('');
+}
+$('#slList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.closest('.pi').dataset.i, sl = cfg.setlist, act = b.dataset.act;
+  if (act === 'go') { cfg.setIdx = i; fire(sl[i]); }
+  else if (act === 'up' && i > 0) { [sl[i - 1], sl[i]] = [sl[i], sl[i - 1]]; if (cfg.setIdx === i) cfg.setIdx--; }
+  else if (act === 'down' && i < sl.length - 1) { [sl[i + 1], sl[i]] = [sl[i], sl[i + 1]]; if (cfg.setIdx === i) cfg.setIdx++; }
+  else if (act === 'rm') { sl.splice(i, 1); if (cfg.setIdx >= sl.length) cfg.setIdx = sl.length - 1; }
+  persist(); renderSet();
+});
+$('#slAdd').addEventListener('click', () => {
+  let id = cfg.look;
+  if (!id) { const pid = newId(), name = 'Set look ' + (cfg.setlist.length + 1); store.put({kind:'preset', id:pid, name, created:Date.now(), cfg:currentLook()}); id = cfg.look = 'preset:' + pid; }
+  cfg.setlist.push(id); cfg.setIdx = cfg.setlist.length - 1; persist(); renderSet(); paintLooks(); toast('Added ' + lookName(id));
+});
+$('#slClear').addEventListener('click', () => { cfg.setlist = []; cfg.setIdx = -1; persist(); renderSet(); });
+
+/* a copy of this tool to keep on a USB stick, when it is opened from a website */
+if (!window.claude && /^https?:/.test(location.protocol)) $('#dlCopy').hidden = false;
+$('#dlCopy').addEventListener('click', async () => {
+  try { const r = await fetch(location.href, {cache:'no-store'}); const t = await r.text(); await saveFile('Logo Visualizer offline.html', new Blob([t], {type:'text/html'})); }
+  catch(e) { $('#outMsg').textContent = 'Could not make the copy. Use your browser’s Save Page instead.'; }
+});
+$('#autoDaw').addEventListener('change', e => { cfg.auto.withDaw = e.target.checked; persist(); if (cfg.auto.withDaw && !midi) connectMidi(); });
+$('#libTempos').addEventListener('input', e => { cfg.libTempos = e.target.value; persist(); });
+
 /* ui state */
 const ui = {
   fill(){
@@ -2136,6 +2325,8 @@ const ui = {
     $('#autoEvery').value = A.every; $('#autoPool').value = A.pool; $('#autoColors').value = A.colors; $('#autoDrops').checked = A.drops; $('#autoMangle').checked = A.mangle;
     $('#autoVary').value = A.vary; $('#autoTrans').value = A.trans; $('#autoDropBars').value = A.dropBars; $('#autoMatch').value = A.match; $('#autoLean').value = A.lean; $('#autoShuffle').checked = A.shuffle;
     for (const k of ['chFx','chCol','chGlow','chWarp','chRate']) $('#' + k).checked = A[k];
+    $('#autoDaw').checked = A.withDaw; $('#libTempos').value = cfg.libTempos;
+    $('#brMode').value = cfg.bgReact.mode; $('#brBand').value = cfg.bgReact.band; $('#brAmt').value = cfg.bgReact.amt;
     A.lock.forEach((v, i) => $('#lock' + i).checked = v);
     if (!$('#autoPool').value) $('#autoPool').value = A.pool = 'all';
     if (!$('#autoColors').value) $('#autoColors').value = A.colors = 'current';
@@ -2154,7 +2345,7 @@ const ui = {
 };
 bind('batchPool', 'batch'); bind('loopBars', 'loopBars'); bind('loopFmt', 'loopFmt');
 renderLooks();
-store.loadLocal(); renderPresets(); renderTrig();
+store.loadLocal(); renderPresets(); renderTrig(); renderSet();
 ui.fill(); setSrc(cfg.src);
 $('#mkCol').value = cfg.mk.col; if (!VIBES[cfg.mk.vibe]) cfg.mk.vibe = 'Chill'; $('#mkVibe').value = cfg.mk.vibe; makeLooks();
 store.connect();
@@ -2199,7 +2390,7 @@ let uiT = 0;
 function pokeUi(){ if (!perf) return; document.body.classList.add('ui'); clearTimeout(uiT); uiT = setTimeout(() => document.body.classList.remove('ui'), 2200); }
 addEventListener('pointermove', pokeUi);
 const normKey = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
-addEventListener('keydown', e => {
+function onKey(e){
   if (learn) {
     if (e.key === 'Escape') { e.preventDefault(); return endLearn(); }
     if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); return assign(learn.id, learn.kind, null); }
@@ -2211,14 +2402,18 @@ addEventListener('keydown', e => {
       return assign(learn.id, 'key', k);
     }
   }
-  if (e.target.closest('input,select,textarea') && e.key !== 'Escape') return;
+  if (e.target && e.target.closest && e.target.closest('input,select,textarea') && e.key !== 'Escape') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = normKey(e);
   if (k === ' ') { e.preventDefault(); if (cfg.src === 'song' && song) playing ? pause() : play(); }
   else if (k === 'f') perf ? exitPerf() : enterPerf();
   else if (k === 'Escape') { if (perf) exitPerf(); }
-  else { const id = findTrig('key', k); if (id) { e.preventDefault(); fire(id); } }
-});
+  else {
+    const id = findTrig('key', k) || {PageDown:'act:next', PageUp:'act:prev', '.':'act:blackout'}[k];
+    if (id) { e.preventDefault(); fire(id); }
+  }
+}
+addEventListener('keydown', onKey);
 
 /* ---------- main loop ---------- */
 const live_st = lineState();
@@ -2237,6 +2432,7 @@ function tick(now){
   requestAnimationFrame(tick);
   if (exporting) return;
   const dt = Math.min(.1, (now - lastT)/1000); lastT = now;
+  dawTick(dt); fade.val += (fade.target - fade.val)*(1 - Math.exp(-dt/.25));
   let bands, bc = null;
   if (cfg.src === 'beat') {
     let r = null;
@@ -2253,6 +2449,7 @@ function tick(now){
     if (!live) { if (!analyzer) analyzer = new Analyzer(48000); analyzer.idle(dt); bands = analyzer.b; }
     else { live.an.getFloatTimeDomainData(live.buf); live.az.step(live.buf, dt, cfg.sens); bands = live.az.b; }
   }
+  if (live && live.pairs) for (const pr of live.pairs) { pr.an.getFloatTimeDomainData(pr.buf); pr.az.step(pr.buf, dt, cfg.sens); }
   syncVideo(now);
   const v = vid();
   if (v && cfg.bg === 'media' && v.readyState >= 2 && (v.currentTime !== media.lastT || !v.paused)) { uploadBg(v); media.lastT = v.currentTime; }
@@ -2434,10 +2631,10 @@ async function batchExport(){
 $('#batchBtn').addEventListener('click', batchExport);
 
 /* seamless loop: render one extra moment and blend it into the start, so the end runs straight into the beginning */
-async function exportLoop(){
-  if (recording || exporting) return;
-  const fps = +cfg.fps, sz = ASPECT[cfg.ar], bars = +cfg.loopBars, useSong = cfg.src === 'song' && song;
-  const bpm = useSong ? (song.grid ? song.grid.bpm : cfg.bpm) : (clockOn() && mclk.bpm ? mclk.bpm : cfg.bpm);
+/* renders one loop; opts can force a tempo and the beat clock (for the loop library). Resolves {blob, frames, L} or null */
+async function makeLoop(opts = {}){
+  const fps = +cfg.fps, sz = ASPECT[cfg.ar], bars = +cfg.loopBars, useSong = !opts.bpm && cfg.src === 'song' && song, label = opts.label || '';
+  const bpm = opts.bpm || (useSong ? (song.grid ? song.grid.bpm : cfg.bpm) : (clockOn() && mclk.bpm ? mclk.bpm : cfg.bpm));
   const L = bars*240/bpm;
   let start = 0;
   if (useSong) {
@@ -2447,8 +2644,8 @@ async function exportLoop(){
   }
   const n = Math.round(L*fps), xf = Math.min(Math.round(Math.min(1, L*.25)*fps), 30);
   const canVideo = 'VideoEncoder' in window && 'VideoFrame' in window && window.Mp4Muxer;
-  const asVideo = cfg.loopFmt === 'video' && canVideo;
-  exporting = true; cancelFlag = false; setFixed(sz);
+  const asVideo = (opts.video ?? cfg.loopFmt === 'video') && canVideo;
+  exporting = true; setFixed(sz);
   const v = cfg.bg === 'media' && !(media && media.live) ? vid() : null, liveV = cfg.bg === 'media' && media && media.live ? media.el : null; if (v) v.pause();
   const mk = () => { const S = {st:lineState(), an:useSong ? new Analyzer(song.sr) : null, bc:new BeatClock(), rand:seeded(9173)}; if (S.an) for (let t = Math.max(0, start - 1.5); t < start; t += 1/fps) S.an.step(songWin(t), 1/fps, cfg.sens); return S; };
   const step = (S, t) => { if (S.an) S.an.step(songWin(start + t), 1/fps, cfg.sens); else S.bc.step(t, bpm); updateLines(S.st, S.an ? S.an.b : S.bc.b, 1/fps, S.rand, S.an ? null : S.bc); };
@@ -2469,7 +2666,7 @@ async function exportLoop(){
         og.globalCompositeOperation = 'lighter'; og.globalAlpha = w; og.drawImage(A[j], 0, 0);
         A[j].close(); B[j] = await createImageBitmap(out);
       }
-      if (k % 12 === 0) { showStatus('Blending the loop seam…', .3*k/(n + xf)); await new Promise(r => setTimeout(r, 0)); }
+      if (k % 12 === 0) { showStatus(label + 'Blending the loop seam…', .3*k/(n + xf)); await new Promise(r => setTimeout(r, 0)); }
     }
     og.globalCompositeOperation = 'source-over'; og.globalAlpha = 1;
     if (asVideo && !cancelFlag) {
@@ -2501,7 +2698,7 @@ async function exportLoop(){
     for (let k = 0; k < n && !cancelFlag; k++) {
       const t = k/fps; step(S, t);
       if (k >= xf) { await render(S, t); await emit(cv, k); }
-      if (k % 6 === 0) { showStatus(`Rendering loop frame ${k + 1} of ${n}`, .3 + .7*k/n); await new Promise(r => setTimeout(r, 0)); }
+      if (k % 6 === 0) { showStatus(`${label}Rendering loop frame ${k + 1} of ${n}`, .3 + .7*k/n); await new Promise(r => setTimeout(r, 0)); }
     }
     if (enc && !cancelFlag) { await enc.flush(); muxer.finalize(); blob = new Blob([muxer.target.buffer], {type:'video/mp4'}); }
   } catch(e) {
@@ -2512,7 +2709,14 @@ async function exportLoop(){
     if (enc && enc.state !== 'closed') try { enc.close(); } catch(e) {}
     exporting = false; setFixed(null); lastT = performance.now();
   }
-  if (cancelFlag) { if (!prog.querySelector('#cancel').hidden) prog.hidden = true; return; }
+  if (cancelFlag) { if (!prog.querySelector('#cancel').hidden) prog.hidden = true; return null; }
+  return {blob, frames, L, bars, bpm, canVideo};
+}
+async function exportLoop(){
+  if (recording || exporting) return;
+  cancelFlag = false;
+  const r = await makeLoop(); if (!r) return;
+  const {blob, frames, L, bars, bpm, canVideo} = r;
   const name = `logo-loop-${bars}bar-${Math.round(bpm)}bpm-${arTag()}-${stamp()}`;
   if (blob) {
     const ok = await saveFile(name + '.mp4', blob);
@@ -2526,7 +2730,36 @@ async function exportLoop(){
 }
 $('#loopBtn').addEventListener('click', exportLoop);
 
-window.__viz = {cfg, setSrc, loadSong, loadMedia, play, pause, seek, applyLook, applyUserPreset, randomizeAll, undo, fire, store, getTrig, setTrigField, importPresets, onMidi, startAuto, stopAuto, autoStep, exportLoop, batchExport, auto, mclk, applyPalette, get song(){ return song; }, get media(){ return media; }, get playing(){ return playing; }, draw, lineState, updateLines, Analyzer, BeatClock, songWin, setFixed};
+/* loop library: one seamless loop per look at each tempo, in one zip */
+async function loopLibrary(){
+  if (recording || exporting) return;
+  if (!('VideoEncoder' in window && window.Mp4Muxer)) return showStatus('This browser cannot encode video. Use Chrome, Edge or Safari for the loop library.', 0, true);
+  const tempos = [...new Set(String(cfg.libTempos).split(/[^0-9.]+/).map(Number).filter(b => b >= 40 && b <= 220).map(b => Math.round(b*10)/10))].slice(0, 8);
+  if (!tempos.length) return showStatus('Type one or more tempos, like 120, 124, 128.', 0, true);
+  const items = cfg.batch === 'mine' ? store.presets.map(p => ({id:'preset:' + p.id, name:p.name})) : PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, cat:p.cat})).filter(x => x.cat === cfg.lookCat);
+  if (!items.length) return showStatus(cfg.batch === 'mine' ? 'Save some presets first.' : 'No looks in this tab.', 0, true);
+  const before = JSON.parse(snapLook()), wasAuto = auto.on; if (wasAuto) stopAuto();
+  const entries = [], total = items.length*tempos.length; let n = 0;
+  cancelFlag = false;
+  outer: for (const it of items) for (const bpm of tempos) {
+    if (cancelFlag) break outer;
+    fire(it.id); undoStack.pop();
+    const r = await makeLoop({bpm, video:true, label:`${++n} of ${total}: ${it.name} at ${bpm} BPM. `});
+    if (!r || !r.blob) break outer;
+    const u8 = new Uint8Array(await r.blob.arrayBuffer());
+    entries.push({name:`${fileSafe(it.name)} ${bpm}bpm ${cfg.loopBars}bar.mp4`, blob:r.blob, crc:crc32(u8), size:u8.length});
+  }
+  Object.assign(cfg, cleanLook(before)); cfg.look = before.look; persist(); ui.fill();
+  if (wasAuto) startAuto();
+  if (!entries.length) { prog.hidden = true; return; }
+  showStatus('Packing loops…', 1);
+  const z = zip(entries);
+  const ok = await saveFile(`logo-loop-library-${arTag()}-${stamp()}.zip`, z);
+  showStatus(ok ? `Saved ${entries.length} loops in one zip (${(z.size/1e6).toFixed(0)} MB).` : 'Not saved.', 1, true);
+}
+$('#libBtn').addEventListener('click', loopLibrary);
+
+window.__viz = {cfg, setSrc, loadSong, loadMedia, play, pause, seek, applyLook, applyUserPreset, randomizeAll, undo, fire, store, getTrig, setTrigField, importPresets, onMidi, startAuto, stopAuto, autoStep, exportLoop, batchExport, auto, mclk, applyPalette, loopLibrary, makeLoop, dawT, fade, blackout, openOutput, get outSize(){ return outSize; }, get song(){ return song; }, get media(){ return media; }, get playing(){ return playing; }, draw, lineState, updateLines, Analyzer, BeatClock, songWin, setFixed};
 
 }
 </script>

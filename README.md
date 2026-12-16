@@ -14,10 +14,14 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 - Exports: video with audio, transparent video (Chrome), PNG frames, stills, batches and seamless loops
 - Live camera or captured screen/tab as the background, and a look maker that builds looks from one color and a vibe
 - Two stacked Mangle warps that can bend the background too
+- Live-show tools: set list with clicker support (Page Up/Page Down), blackout, a second output window for a projector, MIDI knob mapping, and autopilot that starts and stops with your DAW
+- Per-part reactions to separate DAW tracks: over MIDI (one MIDI channel per track) or over audio (each stereo pair of a multichannel loopback device such as BlackHole 16ch is its own bus)
+- A loop library export: your presets at several tempos, as seamless MP4 loops in one zip
 
 ## Good to know
 
-- Use Chrome or Edge for live input, MIDI and DAW sync. The browser asks for permission the first time.
+- Use Chrome or Edge for live input, MIDI, DAW sync and the output window. The browser asks for permission the first time.
+- The **Get offline copy** button saves the whole tool as one HTML file that works without internet (except the Google fonts).
 - Presets are saved in the browser you use. Use Export presets and Import presets to move them.
 - Everything runs in the browser. Songs and videos you load stay on your computer.
 
