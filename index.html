@@ -109,6 +109,8 @@ input[type=color]{width:100%;min-height:40px;border:1px solid var(--line);border
 .phonebox{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--raise);align-items:start}
 .qr{width:132px;aspect-ratio:1;background:#fff;border-radius:8px;overflow:hidden;display:grid;place-items:center}
 .qr canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.qr:empty{background:var(--well);border:1px dashed var(--line)}
+.qr:empty::after{content:"QR code appears here once the link is ready";color:var(--mute);font-size:12px;text-align:center;padding:10px;line-height:1.35}
 .phinfo{display:flex;flex-direction:column;gap:8px;min-width:0}
 .phinfo .note{margin:0}
 .phlink{display:flex;gap:6px}
@@ -589,7 +591,7 @@ body.perf.ui .exit{opacity:1}
       peer = new window.Peer(Object.assign({debug:0}, window.__PEER_OPTS || {}));
       peer.on('error', e => {
         const t = e && e.type;
-        if (t === 'peer-unavailable') msg('The visualizer is not waiting for a phone. On the computer, click "Use your phone camera" so the QR code shows, then tap Reconnect.');
+        if (t === 'peer-unavailable') msg('The visualizer is not waiting for a phone. On the computer, open your GitHub link (not the Claude page) or the offline copy, click "Use your phone camera" so the QR code shows, then tap Reconnect.');
         else if (/network|server-error|socket/.test(t || '')) msg('Cannot reach the connection service. Check this phone\'s internet connection, then tap Reconnect.');
         else msg('Something went wrong connecting. Tap Reconnect.');
         endCall();
@@ -2663,6 +2665,7 @@ async function startPhone(fresh){
   $('#phoneBox').hidden = false;
   if (!fresh && phone.peer && !phone.peer.destroyed) return;
   phoneSay('Getting a link ready…');
+  $('#phoneQr').replaceChildren(); $('#phoneLink').value = ''; phone.link = '';
   const ok = await needLib(() => typeof window.Peer === 'function', PEER_URLS) && await needLib(() => typeof window.qrcode === 'function', QR_URLS);
   if (!ok) { phoneSay(isHosted() ? blockedPhone() : 'Could not load the phone link. Check your internet connection and try again.'); return; }
   stopPhone();
@@ -2670,9 +2673,15 @@ async function startPhone(fresh){
   try { peer = new window.Peer(phoneId(fresh), Object.assign({debug:0}, window.__PEER_OPTS || {})); }
   catch(e) { phoneSay(isHosted() ? blockedPhone() : 'This browser cannot receive a phone camera. Use Chrome or Edge.'); return; }
   phone.peer = peer; phone.id = peer.id || phoneId(false);
-  phone.link = phoneBase() + '?phone=' + phone.id;
-  $('#phoneLink').value = phone.link; drawQr(phone.link);
-  peer.on('open', () => { if (phone.peer === peer) phoneSay('Scan the code with your phone camera, then tap Start camera on the phone.'); });
+  const link = phoneBase() + '?phone=' + phone.id;
+  /* show the code only once this page can really receive the phone */
+  const slow = setTimeout(() => { if (phone.peer === peer && !peer.open) phoneSay(isHosted() ? blockedPhone() : 'Cannot reach the link service yet. Check your internet connection; it keeps trying.'); }, 10000);
+  peer.on('open', () => {
+    if (phone.peer !== peer) return;
+    clearTimeout(slow);
+    if (!phone.link) { phone.link = link; $('#phoneLink').value = link; drawQr(link); }
+    if (!phone.call) phoneSay('Scan the code with your phone camera, then tap Start camera on the phone.');
+  });
   peer.on('call', call => {
     if (phone.peer !== peer) { call.close(); return; }
     if (phone.call) { const old = phone.call; phone.call = null; old.close(); }
