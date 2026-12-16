@@ -1,0 +1,142 @@
+<script>
+/* phone camera page: opened from the QR code as ?phone=<id>; streams this camera to the visualizer */
+(() => {
+  const target = new URLSearchParams(location.search).get('phone');
+  if (!target || !/^logoviz-[a-z0-9]{8,24}$/.test(target)) return;
+  window.__PHONE = true;
+  const PEER_URLS = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
+  document.title = 'Logo camera';
+  document.body.innerHTML = `<style>
+    html,body{margin:0;background:#0d0d10;color:#f2f2f4;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+    .ph{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
+    .ph h1{font-size:22px;margin:4px 0 0;letter-spacing:-.01em}
+    .ph-sub,.ph-tip{margin:0;color:#a1a1aa;font-size:14px}
+    .ph-view{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:58vh;border:1px solid #2a2a30}
+    .ph-view video{width:100%;height:100%;object-fit:cover;display:block}
+    .ph-view video.mirror{transform:scaleX(-1)}
+    .ph-live{position:absolute;top:10px;left:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;letter-spacing:.08em;padding:4px 8px;border-radius:6px}
+    .ph-msg{margin:0;min-height:44px;font-size:15px}
+    .ph-btn{min-height:52px;border-radius:12px;border:1px solid #33333a;background:#1b1b20;color:#f2f2f4;font:600 16px system-ui,-apple-system,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .ph-btn:disabled{opacity:.45}
+    .ph-main{background:#f2f2f4;color:#0d0d10;border-color:#f2f2f4}
+    .ph-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    [hidden]{display:none!important}
+  </style>
+  <main class="ph">
+    <h1>Logo camera</h1>
+    <p class="ph-sub">Sends this camera to the visualizer on your computer.</p>
+    <div class="ph-view"><video id="phV" playsinline muted autoplay></video><div class="ph-live" id="phLive" hidden>LIVE</div></div>
+    <p class="ph-msg" id="phMsg" role="status">Tap Start camera. Keep this page open while you use it.</p>
+    <button class="ph-btn ph-main" id="phGo">Start camera</button>
+    <div class="ph-row"><button class="ph-btn" id="phFlip" disabled>Flip camera</button><button class="ph-btn" id="phQ">Quality: HD</button></div>
+    <button class="ph-btn" id="phStop" hidden>Stop</button>
+    <p class="ph-tip">Phone and computer on the same Wi-Fi works best. If the venue Wi-Fi blocks it, join the computer to your phone's hotspot. Use Quality: Smooth if the picture stutters.</p>
+  </main>`;
+  const $ = s => document.querySelector(s), v = $('#phV'), msg = t => { $('#phMsg').textContent = t; };
+  let facing = 'environment', hd = true, stream = null, peer = null, call = null, wl = null, watch = 0, running = false;
+  const loadJs = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(); }; document.head.appendChild(s); });
+  async function needPeer(){ if (typeof window.Peer === 'function') return true; for (const u of PEER_URLS) { try { await loadJs(u); if (typeof window.Peer === 'function') return true; } catch(e) {} } return false; }
+  const track = () => stream && stream.getVideoTracks()[0];
+  const sender = () => { const pc = call && call.peerConnection; return pc ? pc.getSenders().find(s => s.track ? s.track.kind === 'video' : true) : null; };
+  async function getCam(){
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:hd ? 1920 : 1280}, height:{ideal:hd ? 1080 : 720}, frameRate:{ideal:30, max:30}}});
+    v.srcObject = stream; v.classList.toggle('mirror', facing === 'user'); v.play().catch(() => {});
+    const t = track(); if (t && 'contentHint' in t) t.contentHint = 'motion';
+    return t;
+  }
+  function tune(){
+    const s = sender(); if (!s || !s.getParameters) return;
+    const p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = hd ? 8000000 : 3000000; p.encodings[0].maxFramerate = 30;
+    s.setParameters(p).catch(() => {});
+  }
+  async function swapTrack(){
+    const t = await getCam(), s = sender();
+    if (s) { await s.replaceTrack(t).catch(() => {}); tune(); }
+  }
+  async function wake(){ try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch(e) {} }
+  function camError(e){
+    const n = e && e.name;
+    if (!window.isSecureContext) msg('Open the https:// link from the QR code. The camera only works on a secure page.');
+    else if (n === 'NotAllowedError') msg('Camera access is blocked. Allow the camera for this site in your browser settings, then tap Start camera.');
+    else if (n === 'NotFoundError' || n === 'OverconstrainedError') msg('No camera found on this device.');
+    else if (n === 'NotReadableError') msg('Another app is using the camera. Close it and tap Start camera.');
+    else msg('Could not start the camera. Tap Start camera to try again.');
+  }
+  function setLive(on){ $('#phLive').hidden = !on; }
+  function watchCall(c){
+    clearInterval(watch);
+    let was = '';
+    watch = setInterval(() => {
+      if (c !== call) return clearInterval(watch);
+      const pc = c.peerConnection, st = pc ? (pc.connectionState || pc.iceConnectionState) : 'new';
+      if (st === was) return; was = st;
+      if (st === 'connected' || st === 'completed') { setLive(true); msg('Live in the visualizer. Keep this page open.'); tune(); }
+      else if (st === 'disconnected') { setLive(false); msg('Connection dropped. Trying to get it back…'); }
+      else if (st === 'failed') { setLive(false); msg('Could not reach the computer. Put both on the same Wi-Fi, or join the computer to this phone\'s hotspot, then tap Reconnect.'); endCall(); }
+    }, 400);
+  }
+  function endCall(){
+    clearInterval(watch);
+    if (call) { const c = call; call = null; try { c.close(); } catch(e) {} }
+    setLive(false); $('#phGo').hidden = false; $('#phGo').disabled = false; $('#phGo').textContent = 'Reconnect';
+  }
+  async function connect(){
+    if (!(await needPeer())) { msg('Could not load the connection tools. Check this phone\'s internet connection and tap Reconnect.'); endCall(); return; }
+    if (!peer || peer.destroyed) {
+      peer = new window.Peer(Object.assign({debug:0}, window.__PEER_OPTS || {}));
+      peer.on('error', e => {
+        const t = e && e.type;
+        if (t === 'peer-unavailable') msg('The visualizer is not waiting for a phone. On the computer, open your GitHub link (not the Claude page) or the offline copy, click "Use your phone camera" so the QR code shows, then tap Reconnect.');
+        else if (/network|server-error|socket/.test(t || '')) msg('Cannot reach the connection service. Check this phone\'s internet connection, then tap Reconnect.');
+        else msg('Something went wrong connecting. Tap Reconnect.');
+        endCall();
+      });
+      peer.on('disconnected', () => setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch(e) {} }, 1500));
+      const opened = await new Promise(res => { if (peer.open) return res(true); peer.once('open', () => res(true)); setTimeout(() => res(false), 12000); });
+      if (!opened) { msg('Cannot reach the connection service. Check this phone\'s internet connection, then tap Reconnect.'); endCall(); return; }
+    }
+    msg('Connecting to the visualizer…');
+    const c = peer.call(target, stream); call = c;
+    c.on('close', () => { if (call === c) { msg('Disconnected from the visualizer. Tap Reconnect.'); endCall(); } });
+    c.on('error', () => {});
+    watchCall(c);
+  }
+  $('#phGo').addEventListener('click', async () => {
+    const b = $('#phGo'); b.disabled = true; b.textContent = 'Starting…';
+    try {
+      const t = track();
+      if (!t || t.readyState === 'ended') await getCam();
+    } catch(e) { camError(e); b.disabled = false; b.textContent = 'Start camera'; return; }
+    running = true; b.hidden = true; $('#phFlip').disabled = false; $('#phStop').hidden = false;
+    wake();
+    if (call) endCall(), b.hidden = true;
+    await connect();
+  });
+  $('#phFlip').addEventListener('click', async () => {
+    facing = facing === 'environment' ? 'user' : 'environment';
+    try { await swapTrack(); } catch(e) { facing = facing === 'environment' ? 'user' : 'environment'; camError(e); }
+  });
+  $('#phQ').addEventListener('click', async () => {
+    hd = !hd; $('#phQ').textContent = 'Quality: ' + (hd ? 'HD' : 'Smooth');
+    if (stream) try { await swapTrack(); } catch(e) { camError(e); }
+  });
+  $('#phStop').addEventListener('click', () => {
+    running = false; endCall();
+    if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null;
+    if (wl) { wl.release().catch(() => {}); wl = null; }
+    $('#phGo').textContent = 'Start camera'; $('#phStop').hidden = true; $('#phFlip').disabled = true;
+    msg('Stopped. Tap Start camera to send it again.');
+  });
+  /* closing the page tells the visualizer straight away */
+  window.addEventListener('pagehide', () => { try { if (call) call.close(); if (peer) peer.destroy(); } catch(e) {} });
+  /* coming back after the screen locked: get the camera and the screen lock back */
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !running) return;
+    wake();
+    const t = track();
+    if (!t || t.readyState === 'ended') try { await swapTrack(); } catch(e) { camError(e); }
+  });
+})();
+</script>

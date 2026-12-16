@@ -1,0 +1,557 @@
+<title>Logo beat visualizer</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta name="claude:search" content="An audio-reactive logo visualizer: four brush-stroke lines each react to their own part of a song, with 52 looks and colour palettes, per-line beat-clock rates, whole-logo warps like twist, kaleidoscope, melt and fuse, a text layer, and image or video backgrounds you can zoom and crop. An autopilot changes looks on bar lines and drops, it can follow a DAW over MIDI clock, and looks fire from keys or a MIDI controller. Exports videos, PNG frames, batches and seamless loops. Dark VJ-tool look.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=Anton&family=Bebas+Neue&family=Monoton&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Rubik+Mono+One&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--claude-color:#f3f1ed;--claude-background:#1d1d21;--claude-radius:10px;--claude-font-family:Archivo,system-ui,sans-serif;color-scheme:dark;--bg:#0d0d0f;--panel:#151518;--raise:#1d1d21;--well:#111114;--line:#2b2b31;--ink:#f3f1ed;--mute:#9b9aa3;--acc:#ff3b30;--accink:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px max(3vw,16px,env(safe-area-inset-right,0px)) 14px max(3vw,16px,env(safe-area-inset-left,0px));padding-top:calc(14px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
+h1{font-size:22px;font-weight:800;letter-spacing:-.01em;margin:0;line-height:1.1}
+.top p{margin:0;color:var(--mute);font-size:14px;flex:1 1 220px}
+.seg{display:inline-flex;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 12px;min-height:38px;border-radius:7px;cursor:pointer;color:var(--mute);font-weight:500;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:calc(100% - 70px)}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stagecol{display:flex;flex-direction:column;gap:12px;padding:16px max(3vw,16px,env(safe-area-inset-left,0px));min-height:0}
+.stagebox{flex:1;display:grid;place-items:center;min-height:420px}
+.stage{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:repeating-conic-gradient(#1b1b1e 0 25%,#232327 0 50%) 0 0/22px 22px}
+.stage canvas{display:block;width:100%;height:100%}
+.stage .hint{position:absolute;left:12px;right:12px;bottom:12px;text-align:center;font-size:13px;color:#d9d7d2;background:rgba(10,10,12,.72);padding:8px 10px;border-radius:8px;pointer-events:none}
+.toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(10,10,12,.82);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;pointer-events:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--raise);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:#44444c}
+.btn.primary{background:var(--ink);color:#111;border-color:var(--ink)}
+.btn.rec{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn input[type=file]{display:none}
+.dot{width:10px;height:10px;border-radius:50%;background:currentColor;display:inline-block}
+input[type=range]{accent-color:var(--ink);width:100%;min-height:28px}
+input[type=text]{min-height:44px;background:var(--well);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+#seek{flex:1 1 160px}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.song{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;flex:1 1 100%}
+.num{width:84px;min-height:44px;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+.beats{display:inline-flex;gap:6px}
+.beats i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.beats i.on{background:var(--ink)}
+.msg{font-size:13px;color:var(--mute);flex:1 1 220px}
+.panel{background:var(--panel);border-left:1px solid var(--line);padding:6px max(20px,env(safe-area-inset-right,0px)) 40px 20px}
+@media(min-width:981px){body{display:flex;flex-direction:column}.grid{flex:1;min-height:0}.panel{overflow-y:auto}.stagebox{min-height:0}}
+@media(max-width:980px){.panel{border-left:0;border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}
+.panel section{padding:16px 0;border-bottom:1px solid var(--line)}
+.panel section:last-child{border-bottom:0}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 10px}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);cursor:pointer;font-weight:600}
+.presets button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.presets{max-height:328px;overflow-y:auto}
+.presets button{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;padding:6px 8px;line-height:1.15;font-size:14px}
+.presets .pal{display:flex;height:5px;border-radius:3px;overflow:hidden}
+.presets .pal i{flex:1}
+#catSeg{margin-bottom:8px;width:100%}
+#catSeg button{flex:1 1 auto;padding:8px 7px;font-size:14px}
+.lc .rate{grid-column:1/-1}
+body:not(.src-beat) .lc .rate{display:none}
+.sub{font-size:13px;color:var(--mute);margin:12px 0 4px}
+.status{font-size:13px;color:var(--ink);background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
+.stage.adjust{cursor:grab;touch-action:none}
+.stage.adjust:active{cursor:grabbing}
+.btn[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.btn.live{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg.small button{min-height:34px;padding:6px 10px}
+#mgLayer button{flex:1}
+.maker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+.maker .btn{grid-column:1/-1}
+.maker .hexpair input[type=color]{flex:none;width:56px}
+.checks{display:flex;flex-wrap:wrap;gap:0 16px}
+.checks .check{min-height:36px}
+.picks{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--well)}
+.picks summary{cursor:pointer;padding:10px 12px;font-size:14px;font-weight:600;min-height:40px}
+#pickList{max-height:260px;overflow-y:auto;padding:0 12px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+#pickList .tg{grid-column:1/-1}
+#pickList .check{min-height:32px;font-size:13px!important}
+body:not(.src-beat) .rate2{display:none}
+.randrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.dice{display:inline-grid;place-items:center;width:32px;height:30px;flex:none;border:0;border-radius:7px;background:none;color:var(--mute);cursor:pointer;padding:0}
+.dice:hover{color:var(--ink);background:#2a2a30}
+.btn .dice-i{display:inline-grid}
+.lt{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px}
+.lab{font-size:13px;color:var(--mute)}
+.ln{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px 12px;margin-bottom:8px;background:var(--raise)}
+.ln:hover,.ln:focus-within{border-color:#4a4a52}
+.lh{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.lh b{font-weight:600;font-size:14px}
+.lh small{color:var(--mute);font-size:13px}
+.sw{width:14px;height:14px;border-radius:50%;flex:none;background:var(--c,#fff);box-shadow:0 0 0 1px #0006;transition:box-shadow .08s}
+.meter{margin-left:auto;width:64px;height:6px;border-radius:3px;background:#0c0c0e;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}
+.lc label,.row label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}
+select{min-height:40px;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:15px}
+input[type=color]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--well);padding:3px;cursor:pointer}
+.hexpair{display:flex;gap:6px;min-width:0}
+.phonebox{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--raise);align-items:start}
+.qr{width:132px;aspect-ratio:1;background:#fff;border-radius:8px;overflow:hidden;display:grid;place-items:center}
+.qr canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.qr:empty{background:var(--well);border:1px dashed var(--line)}
+.qr:empty::after{content:"QR code appears here once the link is ready";color:var(--mute);font-size:12px;text-align:center;padding:10px;line-height:1.35}
+.phinfo{display:flex;flex-direction:column;gap:8px;min-width:0}
+.phinfo .note{margin:0}
+.phlink{display:flex;gap:6px}
+.phlink input{flex:1;min-width:0;min-height:40px;font-size:13px;padding:0 8px;border-radius:8px;color:var(--mute)}
+.phbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media(max-width:420px){.phonebox{grid-template-columns:minmax(0,1fr)}.qr{width:min(220px,100%);justify-self:center}}
+.hexpair input[type=color]{flex:1;min-width:40px;width:auto}
+input.hex{flex:none;width:94px;min-height:40px;border-radius:8px;padding:0 8px;font:16px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);text-transform:lowercase}
+input.hex.bad{border-color:#e0605a;outline-color:#e0605a}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
+.check{flex-direction:row!important;align-items:center;gap:10px!important;min-height:40px;color:var(--ink)!important;font-size:14px!important;cursor:pointer}
+.check input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
+.media{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.saverow{display:flex;gap:8px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.saverow input{flex:1}
+.plist{display:grid;gap:6px;margin-top:10px}
+.pi{display:flex;align-items:center;gap:6px;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:3px}
+.pname{flex:1;text-align:left;min-height:40px;border:0;background:none;font-weight:600;padding:0 10px;cursor:pointer;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pname[aria-pressed=true]{background:var(--ink);color:#111}
+.pkeys{color:var(--mute);font-size:12px;white-space:nowrap}
+.pinput{flex:1;min-height:40px!important;border-color:var(--ink)!important}
+.mini{min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--well);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.mini.warn{background:var(--acc);border-color:var(--acc);color:#fff}
+.empty{color:var(--mute);font-size:13px;margin:0}
+.trig{display:grid;gap:4px;max-height:380px;overflow-y:auto;margin-top:10px;padding-right:2px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 78px 98px;gap:6px;align-items:center;min-height:40px}
+.tn{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg{font-size:12px;color:var(--mute);margin-top:8px}
+.chip{min-height:36px;border:1px solid var(--line);background:var(--well);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+.chip .dim{color:#64646d;font-weight:500}
+.exp{display:grid;gap:8px;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.prog{margin-top:10px;display:grid;gap:6px}
+.bar{height:8px;background:#0c0c0e;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;color:var(--mute);margin-top:10px}
+kbd{font:600 12px Archivo,sans-serif;background:#0f0f12;border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:var(--ink);justify-self:start;white-space:nowrap}
+.exit{display:none!important;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:20;opacity:0;transition:opacity .3s}
+body.perf .top,body.perf .panel,body.perf .transport{display:none}
+body.perf .grid{display:block}
+body.perf .stagecol{padding:0}
+body.perf .stagebox{position:fixed;inset:0;z-index:10;background:#000;min-height:0}
+body.perf .stage{border-radius:0;box-shadow:none;background:none;width:100%!important;height:100%!important}
+body.perf .hint,body.perf .toast{display:none}
+body.perf .exit{display:inline-flex!important}
+body.perf.ui .exit{opacity:1}
+/* section rail: one section at a time */
+@media(min-width:981px){.grid{grid-template-columns:minmax(0,1fr) 480px}}
+.panel{display:flex;padding:0;min-height:0}
+.rail{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;padding:9px 0 7px;border:0;border-radius:10px;background:none;color:var(--mute);font:500 11.5px/1.2 Archivo,system-ui,sans-serif;cursor:pointer;text-align:center}
+.rail button:hover{color:var(--ink)}
+.rail button[aria-pressed=true]{background:#26262c;color:var(--ink)}
+.rail svg{width:22px;height:22px;flex:none}
+.pbody{flex:1;min-width:0;padding:6px max(20px,env(safe-area-inset-right,0px)) 24px 20px}
+.pbody>section{display:none}
+.pbody>section.on{display:block}
+.panel .pbody>section{border-bottom:0}
+.pbody>section.on~section.on{border-top:1px solid var(--line)}
+.pbody>section>h2{font-size:18px;font-weight:600;color:var(--ink);margin:0 0 12px;letter-spacing:-.005em}
+.subseg{display:flex;width:100%;margin:16px 0 0}
+.subseg button{flex:1}
+.pbody>section.progsec{padding:0;border:0}
+.pbody>section.on~section.progsec.on{border-top:0}
+.linepick{display:flex;width:100%;margin-bottom:10px}
+.linepick button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#lines .ln:not(.cur){display:none}
+.hdact{display:flex;gap:8px;flex-wrap:wrap}
+.hdact .btn{min-height:40px;padding:0 14px}
+#hRec .dot{color:var(--acc)}
+@media(min-width:981px){.panel{overflow:hidden}.pbody{overflow-y:auto}}
+@media(max-width:1300px){.top p{display:none}}
+@media(max-width:980px){.panel{flex-direction:column}.rail{flex-direction:row;width:auto;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:8px max(12px,env(safe-area-inset-left,0px));gap:6px;position:sticky;top:0;z-index:3;background:var(--panel)}.rail button{flex-direction:row;flex:none;width:auto;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:14px;gap:6px}.rail button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}.rail svg{width:18px;height:18px}.pbody{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}
+@media(prefers-reduced-motion:reduce){.sw{transition:none}}
+</style>
+
+<claude-header class="top">
+  <h1>Logo beat visualizer</h1>
+  <p>Each of the four strokes listens to its own part of the music.</p>
+  <div class="seg" id="srcSeg" aria-label="Audio source">
+    <button data-src="song">Song</button><button data-src="beat">Beat clock</button><button data-src="live">Live input</button>
+  </div>
+  <div class="hdact">
+    <button class="btn" id="hAuto" aria-pressed="false" title="Autopilot on or off (A)"><span class="dot" id="hAutoDot" style="color:#5b5b63"></span><span id="hAutoTxt">Autopilot</span></button>
+    <button class="btn" id="hBlack" aria-pressed="false" title="Fade to black and back (B)">Blackout</button>
+    <button class="btn" id="hRec" title="Record a video with audio"><span class="dot"></span>Record</button>
+  </div>
+</claude-header>
+
+<div class="grid">
+  <div class="stagecol">
+    <div class="stagebox" id="stagebox">
+      <div class="stage" id="stage"><canvas id="cv"></canvas><div class="toast" id="toast" hidden></div><div class="hint" id="hint" hidden></div></div>
+      <button class="btn exit" id="exitBtn">Exit fullscreen</button>
+    </div>
+
+    <div class="transport" id="tpSong" hidden>
+      <label class="btn">Load song<input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></label>
+      <button class="btn primary" id="play" disabled>Play</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+      <span class="time" id="time">0:00 / 0:00</span>
+      <span class="song" id="songName">No song loaded. Load or drop an MP3, WAV, M4A or FLAC, or a video with sound.</span>
+    </div>
+
+    <div class="transport" id="tpBeat" hidden>
+      <label class="time" for="bpm">BPM</label>
+      <input class="num" type="number" id="bpm" min="40" max="220" step="1" value="124">
+      <button class="btn" id="tap">Tap tempo</button>
+      <span class="beats" id="beats"><i></i><i></i><i></i><i></i></span>
+      <label class="check" style="flex:0 0 auto"><input type="checkbox" id="syncChk">Follow DAW clock (MIDI)</label>
+      <span class="msg" id="syncMsg">A steady kick, snare and hat pattern. Tap along, or follow Bitwig's MIDI clock. Each line can pulse at its own rate.</span>
+    </div>
+
+    <div class="transport" id="tpLive" hidden>
+      <button class="btn primary" id="liveBtn">Start live input</button>
+      <select id="micSel" hidden aria-label="Audio input" style="flex:1 1 200px;min-height:44px"></select>
+      <span class="msg" id="liveMsg">Uses your mic, audio interface or a loopback device. To hear Bitwig, send its output to BlackHole (Mac) or VB-Cable (Windows) and pick that input here.</span>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <nav class="rail" id="rail" aria-label="Sections">
+      <button data-tab="looks" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Looks</button>
+      <button data-tab="lines" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l4 7M4 14l5 4M13 5l7 13M15 20l1 1"/></svg>Lines</button>
+      <button data-tab="warp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 16c3-3 6 3 9 0s6-3 9 0"/></svg>Warp</button>
+      <button data-tab="bg" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01"/></svg>Background</button>
+      <button data-tab="text" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"/></svg>Text</button>
+      <button data-tab="auto" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>Autopilot</button>
+      <button data-tab="midi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v6M12 6v6M16 6v6"/></svg>Keys, MIDI</button>
+      <button data-tab="export" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 19h16"/></svg>Export</button>
+      <button data-tab="perform" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>Perform</button>
+    </nav>
+    <div class="pbody" id="pbody">
+    <div class="seg small subseg" id="subSeg" hidden aria-label="Part of this section"></div>
+    <section data-tab="looks" data-sub="Looks">
+      <h2>Looks</h2>
+      <div class="seg small" id="catSeg" aria-label="Look family"></div>
+      <div class="presets" id="presets"></div>
+      <div class="sub">Make new looks from one color</div>
+      <div class="maker">
+        <input type="color" id="mkCol" value="#a8d8d6" aria-label="Base color">
+        <select id="mkVibe" aria-label="Vibe"></select>
+        <button class="btn primary" id="mkBtn">Make looks</button>
+      </div>
+      <div class="presets" id="mkGrid" style="margin-top:8px"></div>
+      <div class="randrow">
+        <button class="btn primary" id="randAll"><span class="dice-i"></span>Randomize everything</button>
+        <button class="btn" id="undoBtn" disabled>Undo</button>
+      </div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="keepCol">Keep my colors and background</label>
+    </section>
+
+    <section data-tab="looks" data-sub="Presets and set list">
+      <h2>My presets</h2>
+      <form class="saverow" id="saveForm"><input type="text" id="pName" maxlength="40" placeholder="Name this look" aria-label="Preset name"><button class="btn primary" type="submit">Save</button></form>
+      <div class="plist" id="plist"></div>
+      <div class="pair">
+        <button class="btn" id="pExport">Export presets</button>
+        <label class="btn">Import presets<input type="file" id="pImport" accept=".json,application/json"></label>
+      </div>
+      <p class="note" id="pNote">Saved in this browser. Export them to keep a copy or move them to another computer.</p>
+      <div class="sub">Set list</div>
+      <div class="pair" style="margin-top:0"><button class="btn" id="slAdd">Add current look</button><button class="btn" id="slClear">Clear set list</button></div>
+      <div class="plist" id="slList"></div>
+      <p class="note">When the set list has looks, Next and Previous (arrow keys, Page Up and Page Down, a presentation clicker or a foot pedal) step through it in order.</p>
+    </section>
+
+    <section data-tab="auto" data-sub="Autopilot">
+      <h2>Autopilot</h2>
+      <div class="pair" style="margin-top:0">
+        <button class="btn primary" id="autoBtn">Start autopilot</button>
+        <button class="btn" id="autoNow">Change now</button>
+      </div>
+      <div class="row">
+        <label>Change every<select id="autoEvery"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option></select></label>
+        <label>Timing<select id="autoVary"><option value="steady">On the phrase</option><option value="loose">Loose</option></select></label>
+      </div>
+      <div class="row">
+        <label>Looks from<select id="autoPool"></select></label>
+        <label>Switch style<select id="autoTrans"><option value="cut">Cut on the bar</option><option value="beat">Ease in over 1 beat</option><option value="bar">Ease in over 1 bar</option></select></label>
+      </div>
+      <details class="picks" id="pickBox"><summary>Pick the looks it can use</summary><div id="pickList"></div></details>
+      <div class="row">
+        <label>Follow the music's energy<input type="range" id="autoMatch" min="0" max="1" step="0.05"></label>
+        <label>Calmer or wilder<input type="range" id="autoLean" min="-0.5" max="0.5" step="0.05"></label>
+      </div>
+      <p class="status" id="autoMsg">Off. Autopilot changes looks on bar lines, picks calmer or wilder looks to match how loud the music is, and keeps every switch inside one color palette.</p>
+    </section>
+
+    <section data-tab="auto" data-sub="What it changes">
+      <h2>What it changes</h2>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="chFx">Effects</label>
+        <label class="check"><input type="checkbox" id="chCol">Colors</label>
+        <label class="check"><input type="checkbox" id="chGlow">Glow</label>
+        <label class="check"><input type="checkbox" id="chWarp">Warps</label>
+        <label class="check"><input type="checkbox" id="chRate">Beat rates</label>
+      </div>
+      <div class="sub">Leave these lines alone</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="lock0">Long</label>
+        <label class="check"><input type="checkbox" id="lock1">Left</label>
+        <label class="check"><input type="checkbox" id="lock2">Right</label>
+        <label class="check"><input type="checkbox" id="lock3">Small</label>
+      </div>
+      <div class="row">
+        <label style="grid-column:1/-1">Colors<select id="autoColors"></select></label>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="autoShuffle">Shuffle colors between lines</label>
+        <label class="check"><input type="checkbox" id="autoDrops">Big look on drops</label>
+      </div>
+      <label class="check"><input type="checkbox" id="autoDaw">Start and stop with the DAW (MIDI clock)</label>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="autoMangle">Warp on drops</label>
+        <label>Drop warp lasts<select id="autoDropBars"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
+      </div>
+    </section>
+
+    <section data-tab="lines">
+      <h2>Lines</h2>
+      <div class="seg linepick" id="linePick" role="group" aria-label="Stroke"></div>
+      <div id="lines"></div>
+    </section>
+
+    <section data-tab="lines">
+      <h2>Whole logo</h2>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="outline" checked>Ink outline</label>
+        <label><span class="lt">Outline color<button type="button" class="dice" data-r="ink" title="Random outline color" aria-label="Random outline color"></button></span><input type="color" id="ink" value="#151515"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">All lines color<button type="button" class="dice" data-r="allCol" title="Random color palette" aria-label="Random color palette"></button></span><input type="color" id="allCol" value="#ffffff"></label>
+        <label><span class="lt">Glow<button type="button" class="dice" data-r="glow" title="Random glow" aria-label="Random glow"></button></span><input type="range" id="glow" min="0" max="1.5" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">Logo size<button type="button" class="dice" data-r="size" title="Random size" aria-label="Random size"></button></span><input type="range" id="size" min="0.5" max="1.4" step="0.01"></label>
+        <label><span class="lt">Sensitivity<button type="button" class="dice" data-r="sens" title="Random sensitivity" aria-label="Random sensitivity"></button></span><input type="range" id="sens" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">Paper grain<button type="button" class="dice" data-r="grain" title="Random grain" aria-label="Random grain"></button></span><input type="range" id="grain" min="0" max="0.3" step="0.01"></label>
+      </div>
+    </section>
+
+    <section data-tab="warp">
+      <h2>Warp</h2>
+      <p class="note" style="margin-top:0">Warps the whole logo to the music. Stack two warps, and let them bend the background too.</p>
+      <div class="seg small" id="mgLayer" style="margin-top:10px;width:100%"><button data-k="0">Warp 1</button><button data-k="1">Warp 2</button></div>
+      <div class="row">
+        <label><span class="lt">Warp<button type="button" class="dice" data-r="mgAll" title="Random warp settings" aria-label="Random warp settings"></button></span><select id="mgMode"></select></label>
+        <label><span class="lt">Reacts to<button type="button" class="dice" data-r="mgBand" title="Random sound for the warp" aria-label="Random sound for the warp"></button></span><select id="mgBand"></select></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">Amount<button type="button" class="dice" data-r="mgAmt" title="Random warp amount" aria-label="Random warp amount"></button></span><input type="range" id="mgAmt" min="0" max="1.5" step="0.01"></label>
+        <label>Speed<input type="range" id="mgSpeed" min="0" max="3" step="0.05"></label>
+      </div>
+      <div class="row">
+        <label>Size<input type="range" id="mgSize" min="0.25" max="4" step="0.05"></label>
+        <label>Angle<input type="range" id="mgAngle" min="-180" max="180" step="1"></label>
+      </div>
+      <div class="row">
+        <label>Center left or right<input type="range" id="mgCx" min="-0.5" max="0.5" step="0.01"></label>
+        <label>Center up or down<input type="range" id="mgCy" min="-0.5" max="0.5" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label>Smooth or punchy<input type="range" id="mgPunch" min="0" max="1" step="0.05"></label>
+        <label>Kaleidoscope pieces<select id="mgPieces"><option value="0">Change on hits</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>10</option><option>12</option></select></label>
+      </div>
+      <div class="row">
+        <label class="rate2" style="grid-column:1/-1">Beat clock rate<select id="mgRate"></select></label>
+      </div>
+      <div class="row">
+        <label style="grid-column:1/-1">Warp the background too<input type="range" id="bgWarp" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="pair"><button class="btn" id="mgReset">Reset this warp</button><button class="btn" id="mgOff">Turn both off</button></div>
+    </section>
+
+    <section data-tab="bg">
+      <h2>Background</h2>
+      <div class="lt lab">Background<button type="button" class="dice" data-r="bg" title="Random background" aria-label="Random background"></button></div>
+      <div class="seg" id="bgSeg" style="margin-top:4px">
+        <button data-bg="transparent">Transparent</button><button data-bg="black">Black</button><button data-bg="white">White</button><button data-bg="green">Green screen</button><button data-bg="custom">Color</button><button data-bg="media">Image or video</button>
+      </div>
+      <div class="media">
+        <label class="btn">Choose image or video<input type="file" id="mediaFile" accept="image/*,video/*,.mp4,.mov,.m4v,.webm"></label>
+        <button class="btn" id="camBtn">Use a camera</button>
+        <button class="btn" id="screenBtn">Capture a screen or tab</button>
+        <button class="btn" id="phoneBtn">Use your phone camera</button>
+        <button class="btn" id="mediaClear" hidden>Remove</button>
+      </div>
+      <select id="camSel" hidden aria-label="Camera" style="width:100%;margin-top:8px"></select>
+      <div class="phonebox" id="phoneBox" hidden>
+        <div class="qr" id="phoneQr" role="img" aria-label="QR code for the phone camera link"></div>
+        <div class="phinfo">
+          <p class="note" id="phoneMsg" role="status"></p>
+          <div class="phlink"><input type="text" id="phoneLink" readonly aria-label="Phone camera link"><button class="btn" id="phoneCopy">Copy</button></div>
+          <div class="phbtns"><button class="btn" id="phoneNew" title="Make a new link and QR code">New link</button><button class="btn" id="phoneStop">Stop</button></div>
+        </div>
+      </div>
+      <p class="note" id="mediaNote">Put a photo, video, live camera, captured screen or your phone's camera behind the logo. If a video or shared tab has sound, the lines react to it. Capture cards and virtual cameras (OBS, NDI) show up as cameras.</p>
+      <div id="frameCtl" hidden>
+        <div class="sub">Frame the background</div>
+        <div class="seg small" id="fitSeg"><button data-fit="cover">Fill the frame</button><button data-fit="contain">Fit inside</button></div>
+        <div class="row">
+          <label>Zoom<input type="range" id="bgZoom" min="0.25" max="4" step="0.01"></label>
+          <label>Move left or right<input type="range" id="bgX" min="-1.5" max="1.5" step="0.01"></label>
+        </div>
+        <div class="row">
+          <label>Move up or down<input type="range" id="bgY" min="-1.5" max="1.5" step="0.01"></label>
+          <label>Crop left<input type="range" id="cropL" min="0" max="45" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label>Crop right<input type="range" id="cropR" min="0" max="45" step="0.5"></label>
+          <label>Crop top<input type="range" id="cropT" min="0" max="45" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label>Crop bottom<input type="range" id="cropB" min="0" max="45" step="0.5"></label>
+          <label class="check"><input type="checkbox" id="bgFlip">Flip left to right</label>
+        </div>
+        <div class="pair">
+          <button class="btn" id="adjustBtn" aria-pressed="false">Drag on preview</button>
+          <button class="btn" id="frameReset">Reset framing</button>
+        </div>
+        <p class="note">With Drag on preview on, drag the picture to move it and scroll to zoom. Empty space uses the background color.</p>
+      </div>
+      <div class="row">
+        <label><span class="lt">Background color<button type="button" class="dice" data-r="bgCol" title="Random background color" aria-label="Random background color"></button></span><input type="color" id="bgCol" value="#1a1030"></label>
+        <label><span class="lt">Darken image or video<button type="button" class="dice" data-r="bgDim" title="Random darkening" aria-label="Random darkening"></button></span><input type="range" id="bgDim" min="0" max="0.85" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label>Background moves with<select id="brMode"><option value="none">Nothing</option><option value="pulse">Zoom pulse</option><option value="flash">Flash brighter</option><option value="shake">Shake</option><option value="both">Pulse and flash</option></select></label>
+        <label>Reacts to<select id="brBand"></select></label>
+      </div>
+      <div class="row">
+        <label style="grid-column:1/-1">Background reaction amount<input type="range" id="brAmt" min="0" max="1.5" step="0.01"></label>
+      </div>
+    </section>
+
+    <section data-tab="text">
+      <h2>Text</h2>
+      <div class="row one" style="grid-template-columns:minmax(0,1fr);margin-top:0">
+        <label>Title<input type="text" id="txtTitle" maxlength="80" placeholder="Track name"></label>
+        <label>Second line<input type="text" id="txtSub" maxlength="80" placeholder="Out Friday · Venue · Date"></label>
+      </div>
+      <div class="row">
+        <label>Font<select id="txtFont"></select></label>
+        <label>Color<input type="color" id="txtColor" aria-label="Text color"></label>
+      </div>
+      <div class="row">
+        <label>Size<input type="range" id="txtSize" min="2" max="20" step="0.1"></label>
+        <label>Height on screen<input type="range" id="txtY" min="3" max="97" step="0.5"></label>
+      </div>
+      <div class="row">
+        <label>Align<select id="txtAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+        <label>Layer<select id="txtLayer"><option value="front">In front of logo</option><option value="behind">Behind logo</option></select></label>
+      </div>
+      <div class="row">
+        <label>Moves with music<select id="txtReact"><option value="none">No movement</option><option value="pulse">Pulse</option><option value="glow">Glow</option><option value="shake">Shake</option><option value="flicker">Flicker</option></select></label>
+        <label>Reacts to<select id="txtBand"></select></label>
+      </div>
+      <div class="row">
+        <label>Letter spacing<input type="range" id="txtSpacing" min="-5" max="40" step="0.5"></label>
+        <label class="check"><input type="checkbox" id="txtUpper">All capitals</label>
+      </div>
+      <p class="note">The text is part of every recording, frame export and loop.</p>
+    </section>
+
+    <section data-tab="midi">
+      <h2>Keys and MIDI</h2>
+      <button class="btn" id="midiBtn" style="width:100%">Connect MIDI controller</button>
+      <p class="note" id="midiMsg">Click a Key or MIDI box, then press a key or hit a pad, button or note on your controller. Backspace clears it, Esc cancels.</p>
+      <div class="trig" id="trig"></div>
+    </section>
+
+    <section data-tab="export" data-sub="Record">
+      <h2>Export</h2>
+      <div class="seg" id="arSeg" aria-label="Frame size">
+        <button data-ar="9:16">9:16 Reels</button><button data-ar="1:1">1:1</button><button data-ar="4:5">4:5 Feed</button><button data-ar="16:9">16:9</button>
+      </div>
+      <div class="row">
+        <label>Length<select id="len"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="full">To the end</option></select></label>
+        <label>Frame rate<select id="fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      </div>
+      <div class="exp">
+        <button class="btn rec" id="recBtn"><span class="dot"></span><span id="recLabel">Record video with audio</span></button>
+        <button class="btn" id="alphaBtn" hidden>Record transparent video (.webm)</button>
+        <button class="btn" id="framesBtn">Export PNG frames (.zip)</button>
+        <button class="btn" id="stillBtn">Save still image (.png)</button>
+      </div>
+      <p class="note" id="expNote">Recording starts at the playhead and runs in real time. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
+    </section>
+
+    <section data-tab="export" data-sub="Loops and batches">
+      <h2>Loops and batches</h2>
+      <p class="note" style="margin-top:0">These use the frame size chosen under Record.</p>
+      <div class="sub">Same clip in several looks</div>
+      <div class="row" style="margin-top:0">
+        <label>Looks<select id="batchPool"><option value="cat">Looks in this tab</option><option value="mine">My presets</option></select></label>
+        <button class="btn" id="batchBtn" style="align-self:end">Record all (.zip)</button>
+      </div>
+      <div class="sub">Seamless loop for Stories</div>
+      <div class="row" style="margin-top:0">
+        <label>Length<select id="loopBars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+        <label>Format<select id="loopFmt"><option value="video">Video (.mp4)</option><option value="png">PNG frames (.zip)</option></select></label>
+      </div>
+      <button class="btn" id="loopBtn" style="width:100%;margin-top:8px">Export seamless loop</button>
+      <div class="sub">Loop library</div>
+      <div class="row" style="margin-top:0">
+        <label>Tempos (BPM)<input type="text" id="libTempos" maxlength="60" placeholder="120, 124, 128"></label>
+        <button class="btn" id="libBtn" style="align-self:end">Export library (.zip)</button>
+      </div>
+      <p class="note">One seamless loop per look (from the Looks choice above) at each tempo, as MP4s in one zip. Handy to load into Resolume or VDMX, or as a backup.</p>
+    </section>
+
+    <section data-tab="export" class="progsec">
+      <div class="prog" id="prog" hidden>
+        <div class="bar"><i id="progBar"></i></div>
+        <div style="display:flex;gap:10px;align-items:center"><span class="msg" id="progTxt"></span><button class="btn" id="cancel">Cancel</button></div>
+      </div>
+    </section>
+
+    <section data-tab="perform">
+      <h2>Perform</h2>
+      <button class="btn primary" id="perfBtn" style="width:100%">Go fullscreen</button>
+      <div class="pair">
+        <button class="btn" id="outBtn">Open output window</button>
+        <button class="btn" id="blackBtn">Blackout</button>
+      </div>
+      <p class="note" id="outMsg">The output window shows only the visuals. Drag it to the projector and double-click it for fullscreen, while you keep the controls on your laptop.</p>
+      <button class="btn" id="dlCopy" hidden style="width:100%;margin-top:8px">Download offline copy (.html)</button>
+      <div class="keys">
+        <kbd>Space</kbd><span>Play or pause the song</span>
+        <kbd>F</kbd><span>Fullscreen on or off</span>
+        <kbd>Esc</kbd><span>Leave fullscreen</span>
+        <kbd>1 … 0 - =</kbd><span>Looks</span>
+        <kbd>← →</kbd><span>Previous or next look</span>
+        <kbd>R</kbd><span>Randomize everything</span>
+        <kbd>Z</kbd><span>Undo</span>
+        <kbd>T</kbd><span>Tap tempo</span>
+        <kbd>A</kbd><span>Autopilot on or off</span>
+        <kbd>N</kbd><span>Autopilot: change now</span>
+        <kbd>B</kbd><span>Blackout (fade to black and back)</span>
+        <kbd>PgUp PgDn</kbd><span>Previous or next look (clickers and pedals)</span>
+      </div>
+      <p class="note">These are the starting keys. Change any of them, or add MIDI, under Key and MIDI triggers. You can also drop a song, image, video or presets file anywhere on the page.</p>
+    </section>
+    </div>
+  </aside>
+</div>
