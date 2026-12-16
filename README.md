@@ -29,4 +29,6 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 
 Replace `index.html` with a newer version. The link stays the same.
 
+The text layer includes Neue Haas Display Light by Commercial Type, used under the owner's license.
+
 Includes [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT License).
