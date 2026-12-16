@@ -162,7 +162,7 @@ const DEFAULT = {src:'beat', look:'look:0', lines:PRESETS[0].l.map(([band,fx,amt
   auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true, vary:'steady', match:.7, lean:0, chFx:true, chCol:true, chWarp:false, chRate:false, chGlow:true, lock:[false,false,false,false], shuffle:true, trans:'cut', dropBars:'8', picks:[], withDaw:false},
   mk:{col:'#a8d8d6', vibe:'Chill'},
   sync:false, lookCat:'Classic', batch:'cat', loopBars:'4', loopFmt:'video',
-  ar:'9:16', len:'15', fps:'30', bpm:124, tab:'looks', subs:{}, lineTab:0};
+  ar:'9:16', len:'15', fps:'30', bpm:124, tab:'looks', subs:{}, lineTab:0, recFmt:'mp4'};
 let cfg = structuredClone(DEFAULT);
 try {
   const s = JSON.parse(localStorage.getItem('logoviz.v1') || 'null');
@@ -217,6 +217,7 @@ try {
     if (['cat','mine'].includes(s.batch)) cfg.batch = s.batch;
     if (['1','2','4','8'].includes(s.loopBars)) cfg.loopBars = s.loopBars;
     if (['video','png'].includes(s.loopFmt)) cfg.loopFmt = s.loopFmt;
+    if (['mp4','mkv','both'].includes(s.recFmt)) cfg.recFmt = s.recFmt;
     if (typeof s.tab === 'string' && /^[a-z]{2,10}$/.test(s.tab)) cfg.tab = s.tab;
     if (s.subs && typeof s.subs === 'object') for (const [k, v] of Object.entries(s.subs)) if (/^[a-z]{2,10}$/.test(k) && typeof v === 'string' && v.length < 40) cfg.subs[k] = v;
     cfg.lineTab = Math.round(num(s.lineTab, 0, 3, 0));

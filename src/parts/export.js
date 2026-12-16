@@ -26,55 +26,116 @@ $('#stillBtn').addEventListener('click', async () => {
 
 /* realtime recording */
 const pick = list => list.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-const AV = ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.4d002a,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-const ALPHA = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8'];
+/* MP4 (H.264 + AAC where the browser has it) and MKV; no WebM */
+const MP4 = ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.4d002a,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4'];
+const MKV = ['video/x-matroska;codecs=avc1,opus','video/x-matroska;codecs=avc1','video/x-matroska;codecs=vp9,opus','video/x-matroska'];
+const ALPHA = ['video/x-matroska;codecs=vp9,opus','video/x-matroska;codecs=vp8,opus','video/x-matroska;codecs=vp9','video/x-matroska;codecs=vp8'];
+const extOf = m => m.includes('matroska') ? 'mkv' : 'mp4';
+/* The browser's MKV leaves its length out of the header (it is written as it records). Add it, so players and
+   editors show the duration and can seek. Only the simple layout browsers write is changed; anything else is kept as is. */
+async function mkvWithDuration(blob, ms, fps){
+  try {
+    const a = new Uint8Array(await blob.arrayBuffer());
+    const id = i => { const b = a[i], n = b & 0x80 ? 1 : b & 0x40 ? 2 : b & 0x20 ? 3 : b & 0x10 ? 4 : 0; if (!n) throw 0; let v = 0; for (let k = 0; k < n; k++) v = v * 256 + a[i + k]; return {v, n}; };
+    const size = i => { const b = a[i]; let n = 1, m = 0x80; while (n <= 8 && !(b & m)) { n++; m >>= 1; } if (n > 8) throw 0; let v = b & (m - 1), unknown = v === m - 1; for (let k = 1; k < n; k++) { v = v * 256 + a[i + k]; if (a[i + k] !== 255) unknown = false; } return {v, n, unknown}; };
+    let e = id(0); if (e.v !== 0x1A45DFA3) return blob;
+    let z = size(e.n), i = e.n + z.n + z.v;
+    e = id(i); if (e.v !== 0x18538067) return blob;
+    const seg = size(i + e.n); if (!seg.unknown) return blob;
+    i += e.n + seg.n;
+    while (i < a.length - 16) {
+      e = id(i); z = size(i + e.n);
+      const start = i + e.n + z.n, end = start + z.v;
+      if (e.v === 0x114D9B74 || e.v === 0x1C53BB6B || z.unknown) return blob;   // a seek index or cues would point at shifted bytes
+      if (e.v === 0x1549A966) {
+        if (end > a.length) return blob;
+        /* the true length: the last frame's time in the clusters (often of unknown size), plus one frame */
+        try {
+          let j = end, ct = 0, lastT = -1;
+          while (j < a.length - 4) {
+            const c = id(j), cz = size(j + c.n), d = j + c.n + cz.n;
+            if (c.v === 0x1F43B675) { j = d; continue; }                 // cluster: step inside
+            if (c.v === 0xE7) { ct = 0; for (let k = 0; k < cz.v; k++) ct = ct * 256 + a[d + k]; }
+            else if (c.v === 0xA3) { const tn = size(d).n, rel = (a[d + tn] << 24 >> 16) | a[d + tn + 1]; lastT = Math.max(lastT, ct + rel); }
+            if (cz.unknown) break;
+            j = d + cz.v;
+          }
+          if (lastT > 0) ms = lastT + 1000 / (fps || 30);
+        } catch (x) {}
+        let scale = 1e6;
+        for (let j = start; j < end;) { const c = id(j), cz = size(j + c.n), d = j + c.n + cz.n; if (c.v === 0x4489) return blob; if (c.v === 0x2AD7B1) { scale = 0; for (let k = 0; k < cz.v; k++) scale = scale * 256 + a[d + k]; } j = d + cz.v; }
+        const dur = new Uint8Array(11); dur[0] = 0x44; dur[1] = 0x89; dur[2] = 0x88; new DataView(dur.buffer).setFloat64(3, ms * 1e6 / (scale || 1e6));
+        const len = new Uint8Array(8); len[0] = 0x01; let n = z.v + 11; for (let k = 7; k >= 1; k--) { len[k] = n & 255; n = Math.floor(n / 256); }
+        return new Blob([a.slice(0, i + e.n), len, a.slice(start, end), dur, blob.slice(end)], {type:blob.type});
+      }
+      i = end;
+    }
+  } catch (x) {}
+  return blob;
+}
+const fmtMimes = () => { const a = pick(MP4), b = pick(MKV); return cfg.recFmt === 'both' ? [a, b].filter(Boolean) : cfg.recFmt === 'mkv' ? (b ? [b] : a ? [a] : []) : (a ? [a] : b ? [b] : []); };
 const isChromium = !!(navigator.userAgentData?.brands || []).find(b => /Chrom/.test(b.brand));
 if (isChromium && pick(ALPHA)) $('#alphaBtn').hidden = false;
+(() => {   /* offer only the formats this browser can record */
+  const has = {mp4:!!pick(MP4), mkv:!!pick(MKV)};
+  const sel = $('#recFmt');
+  for (const o of sel.options) o.disabled = o.value === 'both' ? !(has.mp4 && has.mkv) : !has[o.value];
+  if (sel.querySelector(`option[value="${cfg.recFmt}"]`)?.disabled) cfg.recFmt = has.mp4 ? 'mp4' : 'mkv';
+  sel.value = cfg.recFmt;
+  sel.addEventListener('change', () => { cfg.recFmt = sel.value; persist(); recLabel(); });
+})();
 if (!window.MediaRecorder || !cv.captureStream) { $('#recBtn').disabled = true; $('#expNote').textContent = 'This browser cannot record the canvas. Use PNG frames or a still image instead.'; }
 let recording = false;
 /* records the canvas (and song audio) in real time; resolves with the video, or null if cancelled */
-async function recordClip(mime, lenS, what){
+async function recordClip(mimes, lenS, what){
   ensureCtx();
   const fps = +cfg.fps, sz = ASPECT[cfg.ar];
   setFixed(sz);
   const tracks = [...cv.captureStream(fps).getVideoTracks()];
   if (cfg.src === 'song' && song) tracks.push(...recDest.stream.getAudioTracks());
   if (cfg.src === 'live' && live) tracks.push(...live.stream.getAudioTracks());
-  const rec = new MediaRecorder(new MediaStream(tracks), {mimeType:mime, videoBitsPerSecond:Math.min(24e6, sz[0]*sz[1]*fps*.25), audioBitsPerSecond:256000});
-  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  recording = true;
-  const done = new Promise(res => { stopRec = () => { if (rec.state !== 'inactive') rec.stop(); }; rec.onstop = res; });
+  /* one recorder per format, all on the same picture and sound, so MP4 and MKV come out identical */
+  const stream = new MediaStream(tracks);
+  const recs = mimes.map(mime => { const r = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:Math.min(24e6, sz[0]*sz[1]*fps*.25), audioBitsPerSecond:256000}); r.chunks = []; r.mime = mime; r.ondataavailable = e => e.data.size && r.chunks.push(e.data); return r; });
+  recording = true; let t1 = 0;
+  const done = Promise.all(recs.map(r => new Promise(res => { r.onstop = res; })));
+  stopRec = () => { if (!t1) t1 = performance.now(); recs.forEach(r => { if (r.state !== 'inactive') r.stop(); }); };
   onSongEnd = () => stopRec();
   if (cfg.src === 'song' && song) { if (offset >= song.dur - .05) offset = 0; if (!playing) play(); }
-  rec.start(250); const t0 = performance.now();
+  recs.forEach(r => r.start(250)); const t0 = performance.now();
   const timer = setInterval(() => { const el = (performance.now() - t0)/1000; showStatus(`Recording ${what}${fmt(el)} of ${fmt(lenS)}`, el/lenS); if (el >= lenS) stopRec(); }, 100);
   await done;
   clearInterval(timer); stopRec = null; onSongEnd = () => {}; recording = false;
   if (cfg.src === 'song') pause();
   setFixed(null);
-  return cancelFlag ? null : new Blob(chunks, {type:mime.split(';')[0]});
+  if (cancelFlag) return null;
+  const ms = (t1 || performance.now()) - t0;
+  return Promise.all(recs.map(async r => { const blob = new Blob(r.chunks, {type:r.mime.split(';')[0]}), ext = extOf(r.mime); return {blob:ext === 'mkv' ? await mkvWithDuration(blob, ms, fps) : blob, ext}; }));
 }
 async function record(alpha){
   if (recording) { stopRec && stopRec(); return; }
   if (exporting) return;
-  const mime = pick(alpha ? ALPHA : AV); if (!mime) return showStatus('This browser has no supported video format.', 0, true);
+  const mimes = alpha ? [pick(ALPHA)].filter(Boolean) : fmtMimes();
+  if (!mimes.length) return showStatus("This browser can't record MP4 or MKV. Use Chrome, Edge or Safari, or export PNG frames.", 0, true);
   if (alpha && cfg.bg !== 'transparent') { cfg.bg = 'transparent'; paintBg(); persist(); }
   cancelFlag = false;
   const label = alpha ? $('#alphaBtn') : $('#recLabel'), old = label.textContent;
   label.textContent = 'Stop recording';
   const lenS = cfg.len === 'full' ? (cfg.src === 'song' && song ? song.dur - (offset >= song.dur - .05 ? 0 : pos()) : 600) : +cfg.len;
-  const blob = await recordClip(mime, lenS, '');
+  const outs = await recordClip(mimes, lenS, '');
   label.textContent = old;
-  if (!blob) { prog.hidden = true; return; }
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-  showStatus(`Saving ${(blob.size/1e6).toFixed(1)} MB ${ext.toUpperCase()}…`, 1);
-  const ok = await saveFile(`logo-${arTag()}${alpha ? '-alpha' : ''}-${stamp()}.${ext}`, blob);
-  showStatus(ok ? `Saved ${ext.toUpperCase()} (${(blob.size/1e6).toFixed(1)} MB).` : 'Not saved.', 1, true);
+  if (!outs) { prog.hidden = true; return; }
+  const name = `logo-${arTag()}${alpha ? '-alpha' : ''}-${stamp()}`, saved = [];
+  for (const o of outs) {
+    showStatus(`Saving ${(o.blob.size/1e6).toFixed(1)} MB ${o.ext.toUpperCase()}…`, 1);
+    if (await saveFile(`${name}.${o.ext}`, o.blob)) saved.push(`${o.ext.toUpperCase()} (${(o.blob.size/1e6).toFixed(1)} MB)`);
+  }
+  showStatus(saved.length ? `Saved ${saved.join(' and ')}.` : 'Not saved.', 1, true);
 }
 $('#recBtn').addEventListener('click', () => record(false));
 $('#alphaBtn').addEventListener('click', () => record(true));
-const recPrefix = () => { const m = pick(AV); return m && m.includes('mp4') ? 'MP4' : 'WebM'; };
-$('#recLabel').textContent = `Record video with audio (${recPrefix()})`;
+function recLabel(){ if (!recording) $('#recLabel').textContent = `Record video with audio (${fmtMimes().map(m => extOf(m).toUpperCase()).join(' + ') || 'MP4'})`; }
+recLabel();
 
 /* offline transparent PNG sequence */
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -140,8 +201,8 @@ async function batchExport(){
   if (recording || exporting) return;
   const items = cfg.batch === 'mine' ? store.presets.map(p => ({id:'preset:' + p.id, name:p.name})) : PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, cat:p.cat})).filter(x => x.cat === cfg.lookCat);
   if (!items.length) return showStatus(cfg.batch === 'mine' ? 'Save some presets first.' : 'No looks in this tab.', 0, true);
-  const mime = pick(AV); if (!mime) return showStatus('This browser has no supported video format.', 0, true);
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm', useSong = cfg.src === 'song' && song;
+  const mimes = fmtMimes(); if (!mimes.length) return showStatus("This browser can't record MP4 or MKV. Use Chrome, Edge or Safari.", 0, true);
+  const useSong = cfg.src === 'song' && song;
   const start = useSong ? (offset >= song.dur - .05 ? 0 : offset) : 0;
   const lenS = Math.min(cfg.len === 'full' ? 60 : +cfg.len, useSong ? song.dur - start : 600);
   const before = JSON.parse(snapLook()), wasAuto = auto.on; if (wasAuto) stopAuto();
@@ -149,10 +210,9 @@ async function batchExport(){
   for (let i = 0; i < items.length && !cancelFlag; i++) {
     fire(items[i].id); undoStack.pop();
     if (useSong) { pause(); offset = start; } else beatT0 = performance.now()/1000;
-    const blob = await recordClip(mime, lenS, `${items[i].name} (${i + 1} of ${items.length}) `);
-    if (!blob) break;
-    const u8 = new Uint8Array(await blob.arrayBuffer());
-    entries.push({name:`${String(i + 1).padStart(2, '0')} ${fileSafe(items[i].name)}.${ext}`, blob, crc:crc32(u8), size:u8.length});
+    const outs = await recordClip(mimes, lenS, `${items[i].name} (${i + 1} of ${items.length}) `);
+    if (!outs) break;
+    for (const o of outs) { const u8 = new Uint8Array(await o.blob.arrayBuffer()); entries.push({name:`${String(i + 1).padStart(2, '0')} ${fileSafe(items[i].name)}.${o.ext}`, blob:o.blob, crc:crc32(u8), size:u8.length}); }
   }
   Object.assign(cfg, cleanLook(before)); cfg.look = before.look; persist(); ui.fill();
   if (useSong) { pause(); offset = start; ui.sync(); }

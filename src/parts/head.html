@@ -390,7 +390,7 @@ body.perf.ui .exit{opacity:1}
         <button data-bg="transparent">Transparent</button><button data-bg="black">Black</button><button data-bg="white">White</button><button data-bg="green">Green screen</button><button data-bg="custom">Color</button><button data-bg="media">Image or video</button>
       </div>
       <div class="media">
-        <label class="btn">Choose image or video<input type="file" id="mediaFile" accept="image/*,video/*,.mp4,.mov,.m4v,.webm"></label>
+        <label class="btn">Choose image or video<input type="file" id="mediaFile" accept="image/*,video/*,.mp4,.mov,.m4v,.webm,.mkv"></label>
         <button class="btn" id="camBtn">Use a camera</button>
         <button class="btn" id="screenBtn">Capture a screen or tab</button>
         <button class="btn" id="phoneBtn">Use your phone camera</button>
@@ -489,13 +489,16 @@ body.perf.ui .exit{opacity:1}
         <label>Length<select id="len"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="full">To the end</option></select></label>
         <label>Frame rate<select id="fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
       </div>
+      <div class="row">
+        <label>Save as<select id="recFmt"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="both">MP4 and MKV</option></select></label>
+      </div>
       <div class="exp">
         <button class="btn rec" id="recBtn"><span class="dot"></span><span id="recLabel">Record video with audio</span></button>
-        <button class="btn" id="alphaBtn" hidden>Record transparent video (.webm)</button>
+        <button class="btn" id="alphaBtn" hidden>Record transparent video (.mkv)</button>
         <button class="btn" id="framesBtn">Export PNG frames (.zip)</button>
         <button class="btn" id="stillBtn">Save still image (.png)</button>
       </div>
-      <p class="note" id="expNote">Recording starts at the playhead and runs in real time. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
+      <p class="note" id="expNote">Recording starts at the playhead and runs in real time. MP4 is the one to post; MKV is handy for OBS and editing. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
     </section>
 
     <section data-tab="export" data-sub="Loops and batches">
