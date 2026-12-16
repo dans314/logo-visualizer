@@ -11,6 +11,7 @@ function syncStatus(){
   if (mclk.running && mclk.bpm) { const b = Math.round(mclk.bpm); if ($('#bpm').value != b) $('#bpm').value = b; }
 }
 const meters = [0,1,2,3].map(i => $('#m' + i)), sws = [0,1,2,3].map(i => $('#sw' + i)), dots = [...$('#beats').children];
+let frameTap = null; // set while a WebCodecs recording takes frames
 function tick(now){
   requestAnimationFrame(tick);
   if (exporting) return;
@@ -41,6 +42,7 @@ function tick(now){
   if (now - lastStatus > 300) { lastStatus = now; autoStatus(now); syncStatus(); }
   live_st.focus = recording || perf ? -1 : focus;
   draw(live_st, now/1000);
+  if (frameTap) frameTap();
   for (let i = 0; i < 4; i++) { meters[i].style.transform = `scaleX(${live_st.E[i].toFixed(3)})`; sws[i].style.boxShadow = `0 0 0 1px #0006, 0 0 ${(live_st.H[i]*14).toFixed(1)}px ${(live_st.H[i]*3).toFixed(1)}px ${cfg.lines[i].col}`; }
 }
 requestAnimationFrame(tick);
