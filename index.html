@@ -159,6 +159,33 @@ body.perf .stage{border-radius:0;box-shadow:none;background:none;width:100%!impo
 body.perf .hint,body.perf .toast{display:none}
 body.perf .exit{display:inline-flex!important}
 body.perf.ui .exit{opacity:1}
+/* section rail: one section at a time */
+@media(min-width:981px){.grid{grid-template-columns:minmax(0,1fr) 480px}}
+.panel{display:flex;padding:0;min-height:0}
+.rail{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;padding:9px 0 7px;border:0;border-radius:10px;background:none;color:var(--mute);font:500 11.5px/1.2 Archivo,system-ui,sans-serif;cursor:pointer;text-align:center}
+.rail button:hover{color:var(--ink)}
+.rail button[aria-pressed=true]{background:#26262c;color:var(--ink)}
+.rail svg{width:22px;height:22px;flex:none}
+.pbody{flex:1;min-width:0;padding:6px max(20px,env(safe-area-inset-right,0px)) 24px 20px}
+.pbody>section{display:none}
+.pbody>section.on{display:block}
+.panel .pbody>section{border-bottom:0}
+.pbody>section.on~section.on{border-top:1px solid var(--line)}
+.pbody>section>h2{font-size:18px;font-weight:600;color:var(--ink);margin:0 0 12px;letter-spacing:-.005em}
+.subseg{display:flex;width:100%;margin:16px 0 0}
+.subseg button{flex:1}
+.pbody>section.progsec{padding:0;border:0}
+.pbody>section.on~section.progsec.on{border-top:0}
+.linepick{display:flex;width:100%;margin-bottom:10px}
+.linepick button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#lines .ln:not(.cur){display:none}
+.hdact{display:flex;gap:8px;flex-wrap:wrap}
+.hdact .btn{min-height:40px;padding:0 14px}
+#hRec .dot{color:var(--acc)}
+@media(min-width:981px){.panel{overflow:hidden}.pbody{overflow-y:auto}}
+@media(max-width:1300px){.top p{display:none}}
+@media(max-width:980px){.panel{flex-direction:column}.rail{flex-direction:row;width:auto;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:8px max(12px,env(safe-area-inset-left,0px));gap:6px;position:sticky;top:0;z-index:3;background:var(--panel)}.rail button{flex-direction:row;flex:none;width:auto;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:14px;gap:6px}.rail button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}.rail svg{width:18px;height:18px}.pbody{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}
 @media(prefers-reduced-motion:reduce){.sw{transition:none}}
 </style>
 
@@ -167,6 +194,11 @@ body.perf.ui .exit{opacity:1}
   <p>Each of the four strokes listens to its own part of the music.</p>
   <div class="seg" id="srcSeg" aria-label="Audio source">
     <button data-src="song">Song</button><button data-src="beat">Beat clock</button><button data-src="live">Live input</button>
+  </div>
+  <div class="hdact">
+    <button class="btn" id="hAuto" aria-pressed="false" title="Autopilot on or off (A)"><span class="dot" id="hAutoDot" style="color:#5b5b63"></span><span id="hAutoTxt">Autopilot</span></button>
+    <button class="btn" id="hBlack" aria-pressed="false" title="Fade to black and back (B)">Blackout</button>
+    <button class="btn" id="hRec" title="Record a video with audio"><span class="dot"></span>Record</button>
   </div>
 </claude-header>
 
@@ -202,7 +234,20 @@ body.perf.ui .exit{opacity:1}
   </div>
 
   <aside class="panel">
-    <section>
+    <nav class="rail" id="rail" aria-label="Sections">
+      <button data-tab="looks" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Looks</button>
+      <button data-tab="lines" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l4 7M4 14l5 4M13 5l7 13M15 20l1 1"/></svg>Lines</button>
+      <button data-tab="warp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 16c3-3 6 3 9 0s6-3 9 0"/></svg>Warp</button>
+      <button data-tab="bg" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01"/></svg>Background</button>
+      <button data-tab="text" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"/></svg>Text</button>
+      <button data-tab="auto" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>Autopilot</button>
+      <button data-tab="midi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v6M12 6v6M16 6v6"/></svg>Keys, MIDI</button>
+      <button data-tab="export" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 19h16"/></svg>Export</button>
+      <button data-tab="perform" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>Perform</button>
+    </nav>
+    <div class="pbody" id="pbody">
+    <div class="seg small subseg" id="subSeg" hidden aria-label="Part of this section"></div>
+    <section data-tab="looks" data-sub="Looks">
       <h2>Looks</h2>
       <div class="seg small" id="catSeg" aria-label="Look family"></div>
       <div class="presets" id="presets"></div>
@@ -220,7 +265,7 @@ body.perf.ui .exit{opacity:1}
       <label class="check" style="margin-top:6px"><input type="checkbox" id="keepCol">Keep my colors and background</label>
     </section>
 
-    <section>
+    <section data-tab="looks" data-sub="Presets and set list">
       <h2>My presets</h2>
       <form class="saverow" id="saveForm"><input type="text" id="pName" maxlength="40" placeholder="Name this look" aria-label="Preset name"><button class="btn primary" type="submit">Save</button></form>
       <div class="plist" id="plist"></div>
@@ -235,7 +280,7 @@ body.perf.ui .exit{opacity:1}
       <p class="note">When the set list has looks, Next and Previous (arrow keys, Page Up and Page Down, a presentation clicker or a foot pedal) step through it in order.</p>
     </section>
 
-    <section>
+    <section data-tab="auto" data-sub="Autopilot">
       <h2>Autopilot</h2>
       <div class="pair" style="margin-top:0">
         <button class="btn primary" id="autoBtn">Start autopilot</button>
@@ -254,7 +299,11 @@ body.perf.ui .exit{opacity:1}
         <label>Follow the music's energy<input type="range" id="autoMatch" min="0" max="1" step="0.05"></label>
         <label>Calmer or wilder<input type="range" id="autoLean" min="-0.5" max="0.5" step="0.05"></label>
       </div>
-      <div class="sub">What it can change</div>
+      <p class="status" id="autoMsg">Off. Autopilot changes looks on bar lines, picks calmer or wilder looks to match how loud the music is, and keeps every switch inside one color palette.</p>
+    </section>
+
+    <section data-tab="auto" data-sub="What it changes">
+      <h2>What it changes</h2>
       <div class="checks">
         <label class="check"><input type="checkbox" id="chFx">Effects</label>
         <label class="check"><input type="checkbox" id="chCol">Colors</label>
@@ -281,16 +330,35 @@ body.perf.ui .exit{opacity:1}
         <label class="check"><input type="checkbox" id="autoMangle">Warp on drops</label>
         <label>Drop warp lasts<select id="autoDropBars"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
       </div>
-      <p class="status" id="autoMsg">Off. Autopilot changes looks on bar lines, picks calmer or wilder looks to match how loud the music is, and keeps every switch inside one color palette.</p>
     </section>
 
-    <section>
+    <section data-tab="lines">
       <h2>Lines</h2>
+      <div class="seg linepick" id="linePick" role="group" aria-label="Stroke"></div>
       <div id="lines"></div>
     </section>
 
-    <section>
-      <h2>Mangle</h2>
+    <section data-tab="lines">
+      <h2>Whole logo</h2>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="outline" checked>Ink outline</label>
+        <label><span class="lt">Outline color<button type="button" class="dice" data-r="ink" title="Random outline color" aria-label="Random outline color"></button></span><input type="color" id="ink" value="#151515"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">All lines color<button type="button" class="dice" data-r="allCol" title="Random color palette" aria-label="Random color palette"></button></span><input type="color" id="allCol" value="#ffffff"></label>
+        <label><span class="lt">Glow<button type="button" class="dice" data-r="glow" title="Random glow" aria-label="Random glow"></button></span><input type="range" id="glow" min="0" max="1.5" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">Logo size<button type="button" class="dice" data-r="size" title="Random size" aria-label="Random size"></button></span><input type="range" id="size" min="0.5" max="1.4" step="0.01"></label>
+        <label><span class="lt">Sensitivity<button type="button" class="dice" data-r="sens" title="Random sensitivity" aria-label="Random sensitivity"></button></span><input type="range" id="sens" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label><span class="lt">Paper grain<button type="button" class="dice" data-r="grain" title="Random grain" aria-label="Random grain"></button></span><input type="range" id="grain" min="0" max="0.3" step="0.01"></label>
+      </div>
+    </section>
+
+    <section data-tab="warp">
+      <h2>Warp</h2>
       <p class="note" style="margin-top:0">Warps the whole logo to the music. Stack two warps, and let them bend the background too.</p>
       <div class="seg small" id="mgLayer" style="margin-top:10px;width:100%"><button data-k="0">Warp 1</button><button data-k="1">Warp 2</button></div>
       <div class="row">
@@ -322,8 +390,8 @@ body.perf.ui .exit{opacity:1}
       <div class="pair"><button class="btn" id="mgReset">Reset this warp</button><button class="btn" id="mgOff">Turn both off</button></div>
     </section>
 
-    <section>
-      <h2>Style</h2>
+    <section data-tab="bg">
+      <h2>Background</h2>
       <div class="lt lab">Background<button type="button" class="dice" data-r="bg" title="Random background" aria-label="Random background"></button></div>
       <div class="seg" id="bgSeg" style="margin-top:4px">
         <button data-bg="transparent">Transparent</button><button data-bg="black">Black</button><button data-bg="white">White</button><button data-bg="green">Green screen</button><button data-bg="custom">Color</button><button data-bg="media">Image or video</button>
@@ -381,24 +449,9 @@ body.perf.ui .exit{opacity:1}
       <div class="row">
         <label style="grid-column:1/-1">Background reaction amount<input type="range" id="brAmt" min="0" max="1.5" step="0.01"></label>
       </div>
-      <div class="row">
-        <label class="check"><input type="checkbox" id="outline" checked>Ink outline</label>
-        <label><span class="lt">Outline color<button type="button" class="dice" data-r="ink" title="Random outline color" aria-label="Random outline color"></button></span><input type="color" id="ink" value="#151515"></label>
-      </div>
-      <div class="row">
-        <label><span class="lt">All lines color<button type="button" class="dice" data-r="allCol" title="Random color palette" aria-label="Random color palette"></button></span><input type="color" id="allCol" value="#ffffff"></label>
-        <label><span class="lt">Glow<button type="button" class="dice" data-r="glow" title="Random glow" aria-label="Random glow"></button></span><input type="range" id="glow" min="0" max="1.5" step="0.01"></label>
-      </div>
-      <div class="row">
-        <label><span class="lt">Logo size<button type="button" class="dice" data-r="size" title="Random size" aria-label="Random size"></button></span><input type="range" id="size" min="0.5" max="1.4" step="0.01"></label>
-        <label><span class="lt">Sensitivity<button type="button" class="dice" data-r="sens" title="Random sensitivity" aria-label="Random sensitivity"></button></span><input type="range" id="sens" min="0" max="1" step="0.01"></label>
-      </div>
-      <div class="row">
-        <label><span class="lt">Paper grain<button type="button" class="dice" data-r="grain" title="Random grain" aria-label="Random grain"></button></span><input type="range" id="grain" min="0" max="0.3" step="0.01"></label>
-      </div>
     </section>
 
-    <section>
+    <section data-tab="text">
       <h2>Text</h2>
       <div class="row one" style="grid-template-columns:minmax(0,1fr);margin-top:0">
         <label>Title<input type="text" id="txtTitle" maxlength="80" placeholder="Track name"></label>
@@ -427,14 +480,14 @@ body.perf.ui .exit{opacity:1}
       <p class="note">The text is part of every recording, frame export and loop.</p>
     </section>
 
-    <section>
-      <h2>Key and MIDI triggers</h2>
+    <section data-tab="midi">
+      <h2>Keys and MIDI</h2>
       <button class="btn" id="midiBtn" style="width:100%">Connect MIDI controller</button>
       <p class="note" id="midiMsg">Click a Key or MIDI box, then press a key or hit a pad, button or note on your controller. Backspace clears it, Esc cancels.</p>
       <div class="trig" id="trig"></div>
     </section>
 
-    <section>
+    <section data-tab="export" data-sub="Record">
       <h2>Export</h2>
       <div class="seg" id="arSeg" aria-label="Frame size">
         <button data-ar="9:16">9:16 Reels</button><button data-ar="1:1">1:1</button><button data-ar="4:5">4:5 Feed</button><button data-ar="16:9">16:9</button>
@@ -449,6 +502,12 @@ body.perf.ui .exit{opacity:1}
         <button class="btn" id="framesBtn">Export PNG frames (.zip)</button>
         <button class="btn" id="stillBtn">Save still image (.png)</button>
       </div>
+      <p class="note" id="expNote">Recording starts at the playhead and runs in real time. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
+    </section>
+
+    <section data-tab="export" data-sub="Loops and batches">
+      <h2>Loops and batches</h2>
+      <p class="note" style="margin-top:0">These use the frame size chosen under Record.</p>
       <div class="sub">Same clip in several looks</div>
       <div class="row" style="margin-top:0">
         <label>Looks<select id="batchPool"><option value="cat">Looks in this tab</option><option value="mine">My presets</option></select></label>
@@ -466,14 +525,16 @@ body.perf.ui .exit{opacity:1}
         <button class="btn" id="libBtn" style="align-self:end">Export library (.zip)</button>
       </div>
       <p class="note">One seamless loop per look (from the Looks choice above) at each tempo, as MP4s in one zip. Handy to load into Resolume or VDMX, or as a backup.</p>
-      <p class="note" id="expNote">Recording starts at the playhead and runs in real time. Batch recording plays the clip once per look. Loops are silent, follow the current tempo and blend the last moment into the first, so they repeat without a jump. PNG frames render offline, frame by frame (up to 60 seconds, about 0.5 MB a frame); with a transparent background they import into Premiere, After Effects, DaVinci Resolve or CapCut as a see-through image sequence.</p>
+    </section>
+
+    <section data-tab="export" class="progsec">
       <div class="prog" id="prog" hidden>
         <div class="bar"><i id="progBar"></i></div>
         <div style="display:flex;gap:10px;align-items:center"><span class="msg" id="progTxt"></span><button class="btn" id="cancel">Cancel</button></div>
       </div>
     </section>
 
-    <section>
+    <section data-tab="perform">
       <h2>Perform</h2>
       <button class="btn primary" id="perfBtn" style="width:100%">Go fullscreen</button>
       <div class="pair">
@@ -498,6 +559,7 @@ body.perf.ui .exit{opacity:1}
       </div>
       <p class="note">These are the starting keys. Change any of them, or add MIDI, under Key and MIDI triggers. You can also drop a song, image, video or presets file anywhere on the page.</p>
     </section>
+    </div>
   </aside>
 </div>
 
@@ -815,7 +877,7 @@ const DEFAULT = {src:'beat', look:'look:0', lines:PRESETS[0].l.map(([band,fx,amt
   auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true, vary:'steady', match:.7, lean:0, chFx:true, chCol:true, chWarp:false, chRate:false, chGlow:true, lock:[false,false,false,false], shuffle:true, trans:'cut', dropBars:'8', picks:[], withDaw:false},
   mk:{col:'#a8d8d6', vibe:'Chill'},
   sync:false, lookCat:'Classic', batch:'cat', loopBars:'4', loopFmt:'video',
-  ar:'9:16', len:'15', fps:'30', bpm:124};
+  ar:'9:16', len:'15', fps:'30', bpm:124, tab:'looks', subs:{}, lineTab:0};
 let cfg = structuredClone(DEFAULT);
 try {
   const s = JSON.parse(localStorage.getItem('logoviz.v1') || 'null');
@@ -870,6 +932,9 @@ try {
     if (['cat','mine'].includes(s.batch)) cfg.batch = s.batch;
     if (['1','2','4','8'].includes(s.loopBars)) cfg.loopBars = s.loopBars;
     if (['video','png'].includes(s.loopFmt)) cfg.loopFmt = s.loopFmt;
+    if (typeof s.tab === 'string' && /^[a-z]{2,10}$/.test(s.tab)) cfg.tab = s.tab;
+    if (s.subs && typeof s.subs === 'object') for (const [k, v] of Object.entries(s.subs)) if (/^[a-z]{2,10}$/.test(k) && typeof v === 'string' && v.length < 40) cfg.subs[k] = v;
+    cfg.lineTab = Math.round(num(s.lineTab, 0, 3, 0));
   }
 } catch(e) {}
 if (cfg.bg === 'media') cfg.bg = 'transparent';
@@ -1905,7 +1970,7 @@ linesEl.querySelectorAll('.ln').forEach(el => {
   $('#band' + i).onchange = e => { cfg.lines[i].band = e.target.value; custom(); };
   $('#fx' + i).onchange = e => { cfg.lines[i].fx = e.target.value; custom(); };
   $('#amt' + i).oninput = e => { cfg.lines[i].amt = +e.target.value; custom(); };
-  $('#col' + i).oninput = e => { cfg.lines[i].col = e.target.value; $('#sw' + i).style.setProperty('--c', e.target.value); custom(); };
+  $('#col' + i).oninput = e => { cfg.lines[i].col = e.target.value; $('#sw' + i).style.setProperty('--c', e.target.value); const lp = $('#lp' + i); if (lp) lp.style.setProperty('--c', e.target.value); custom(); };
   $('#rate' + i).onchange = e => { cfg.lines[i].rate = e.target.value; custom(); };
 });
 
@@ -2332,11 +2397,11 @@ $('#pickList').addEventListener('change', e => {
 const tempoNow = () => cfg.src === 'song' && song && song.grid ? song.grid.bpm : clockOn() && mclk.bpm ? mclk.bpm : cfg.bpm;
 function planNext(){ const every = +cfg.auto.every; auto.nextIn = cfg.auto.vary === 'loose' ? Math.max(1, Math.round(every*(.5 + auto.rand()))) : every; }
 function capturePal(){ const c = cfg.auto.colors; auto.pal = c === 'current' ? {c:cfg.lines.map(l => l.col), ink:cfg.ink, bg:cfg.bgCol} : c === 'own' ? null : (PALETTES[c] || null); }
-function startAuto(){ auto.on = true; auto.lastBar = null; auto.recent = []; capturePal(); planNext(); $('#autoBtn').textContent = 'Stop autopilot'; $('#autoBtn').classList.add('live'); toast('Autopilot on'); }
+function startAuto(){ auto.on = true; auto.lastBar = null; auto.recent = []; capturePal(); planNext(); $('#autoBtn').textContent = 'Stop autopilot'; $('#autoBtn').classList.add('live'); syncHdr(); toast('Autopilot on'); }
 function stopAuto(){
   auto.on = false; auto.tr = null;
   if (auto.savedMangle) { cfg.mangle = auto.savedMangle; auto.savedMangle = null; ui.fill(); }
-  $('#autoBtn').textContent = 'Start autopilot'; $('#autoBtn').classList.remove('live'); $('#autoMsg').textContent = 'Off.'; toast('Autopilot off');
+  $('#autoBtn').textContent = 'Start autopilot'; $('#autoBtn').classList.remove('live'); $('#autoMsg').textContent = 'Off.'; syncHdr(); toast('Autopilot off');
 }
 function autoSwitch(target, drop, bar){
   const A = cfg.auto, pool = autoPool();
@@ -2420,7 +2485,7 @@ ab('autoDrops', 'drops', 'b'); ab('autoMangle', 'mangle', 'b'); ab('autoShuffle'
 
 /* blackout: fade the whole picture to black and back */
 const fade = {val:1, target:1};
-function blackout(){ fade.target = fade.target > .5 ? 0 : 1; $('#blackBtn').classList.toggle('live', fade.target === 0); $('#blackBtn').textContent = fade.target === 0 ? 'Bring it back' : 'Blackout'; }
+function blackout(){ fade.target = fade.target > .5 ? 0 : 1; $('#blackBtn').classList.toggle('live', fade.target === 0); $('#blackBtn').textContent = fade.target === 0 ? 'Bring it back' : 'Blackout'; syncHdr(); }
 $('#blackBtn').addEventListener('click', blackout);
 
 /* output window: only the visuals, for the projector, while the controls stay here */
@@ -2484,7 +2549,7 @@ $('#libTempos').addEventListener('input', e => { cfg.libTempos = e.target.value;
 /* ui state */
 const ui = {
   fill(){
-    cfg.lines.forEach((l, i) => { $('#band' + i).value = l.band; $('#fx' + i).value = l.fx; $('#amt' + i).value = l.amt; $('#col' + i).value = l.col; $('#rate' + i).value = l.rate || 'pattern'; $('#sw' + i).style.setProperty('--c', l.col); });
+    cfg.lines.forEach((l, i) => { $('#band' + i).value = l.band; $('#fx' + i).value = l.fx; $('#amt' + i).value = l.amt; $('#col' + i).value = l.col; $('#rate' + i).value = l.rate || 'pattern'; $('#sw' + i).style.setProperty('--c', l.col); const lp = $('#lp' + i); if (lp) lp.style.setProperty('--c', l.col); });
     for (const k of ['bgCol','ink','glow','size','sens','grain','bgDim','len','fps','bpm','bgZoom','bgX','bgY']) $('#' + k).value = cfg[k];
     $('#cropL').value = cfg.crop.l; $('#cropR').value = cfg.crop.r; $('#cropT').value = cfg.crop.t; $('#cropB').value = cfg.crop.b;
     $('#outline').checked = cfg.outline; $('#keepCol').checked = !!cfg.keepCol; $('#syncChk').checked = cfg.sync;
@@ -2515,6 +2580,42 @@ const ui = {
   }
 };
 bind('batchPool', 'batch'); bind('loopBars', 'loopBars'); bind('loopFmt', 'loopFmt');
+
+/* section rail: one section at a time, so nothing needs a long scroll */
+const RAIL = [...document.querySelectorAll('#rail button')];
+function showTab(id, sub){
+  if (!RAIL.some(b => b.dataset.tab === id)) id = 'looks';
+  const secs = [...document.querySelectorAll('#pbody > section')];
+  const subs = secs.filter(x => x.dataset.tab === id && x.dataset.sub).map(x => x.dataset.sub);
+  let cur = sub || cfg.subs[id];
+  if (subs.length && !subs.includes(cur)) cur = subs[0];
+  if (subs.length) cfg.subs[id] = cur;
+  secs.forEach(x => x.classList.toggle('on', x.dataset.tab === id && (!x.dataset.sub || x.dataset.sub === cur)));
+  RAIL.forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === id));
+  const ss = $('#subSeg');
+  ss.hidden = subs.length < 2;
+  ss.innerHTML = subs.length < 2 ? '' : subs.map(n => `<button type="button" data-sub="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join('');
+  if (cfg.tab !== id) { $('#pbody').scrollTop = 0; const r = RAIL.find(b => b.dataset.tab === id); if (r && r.scrollIntoView && matchMedia('(max-width:980px)').matches) r.scrollIntoView({block:'nearest', inline:'nearest'}); }
+  cfg.tab = id; persist();
+}
+RAIL.forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+$('#subSeg').addEventListener('click', e => { const b = e.target.closest('button[data-sub]'); if (b) showTab(cfg.tab, b.dataset.sub); });
+/* one stroke at a time in Lines */
+function renderLinePick(){
+  $('#linePick').innerHTML = LINE_NAMES.map((n, i) => `<button type="button" data-i="${i}" aria-pressed="${i === cfg.lineTab}"><span class="sw" id="lp${i}" style="--c:${esc(cfg.lines[i].col)}"></span>${esc(n.split(' ')[0])}</button>`).join('');
+  document.querySelectorAll('#lines .ln').forEach(el => el.classList.toggle('cur', +el.dataset.i === cfg.lineTab));
+}
+$('#linePick').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; cfg.lineTab = +b.dataset.i; renderLinePick(); persist(); });
+/* top bar: autopilot, blackout and record are always one click away */
+function syncHdr(){
+  const on = !!(typeof auto !== 'undefined' && auto.on);
+  $('#hAuto').setAttribute('aria-pressed', on); $('#hAutoDot').style.color = on ? '#5fd38d' : '#5b5b63'; $('#hAutoTxt').textContent = on ? 'Autopilot on' : 'Autopilot';
+  const dark = fade.target === 0;
+  $('#hBlack').setAttribute('aria-pressed', dark); $('#hBlack').textContent = dark ? 'Bring it back' : 'Blackout';
+}
+$('#hAuto').addEventListener('click', () => $('#autoBtn').click());
+$('#hBlack').addEventListener('click', () => blackout());
+$('#hRec').addEventListener('click', () => { showTab('export'); $('#recBtn').click(); });
 
 /* hex code field next to every color picker: type #a8d8d6, a8d8d6 or #abc */
 const normHex = v => { const m = String(v).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return null; const h = m[1].toLowerCase(); return '#' + (h.length === 3 ? h.replace(/./g, c => c + c) : h); };
@@ -2556,6 +2657,7 @@ document.querySelectorAll('input[type=color]').forEach(addHex);
 renderLooks();
 store.loadLocal(); renderPresets(); renderTrig(); renderSet();
 ui.fill(); setSrc(cfg.src);
+renderLinePick(); showTab(cfg.tab); syncHdr();
 $('#mkCol').value = cfg.mk.col; if (!VIBES[cfg.mk.vibe]) cfg.mk.vibe = 'Chill'; $('#mkVibe').value = cfg.mk.vibe; makeLooks();
 store.connect();
 

@@ -6,6 +6,7 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 
 ## What it does
 
+- Controls grouped on a side rail (Looks, Lines, Warp, Background, Text, Autopilot, Keys and MIDI, Export, Perform), one section at a time, with Autopilot, Blackout and Record always in the top bar
 - 52 looks across six palette families, plus your own saved presets
 - Song, beat clock, live input (mic or audio interface), or a video's own sound
 - Per-line beat clock rates, whole-logo "Mangle" warps, and a text layer
