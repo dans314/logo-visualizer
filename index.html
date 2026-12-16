@@ -75,6 +75,16 @@ body:not(.src-beat) .lc .rate{display:none}
 .btn[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
 .btn.live{background:var(--acc);border-color:var(--acc);color:#fff}
 .seg.small button{min-height:34px;padding:6px 10px}
+#mgLayer button{flex:1}
+.maker{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px}
+.checks{display:flex;flex-wrap:wrap;gap:0 16px}
+.checks .check{min-height:36px}
+.picks{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--well)}
+.picks summary{cursor:pointer;padding:10px 12px;font-size:14px;font-weight:600;min-height:40px}
+#pickList{max-height:260px;overflow-y:auto;padding:0 12px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+#pickList .tg{grid-column:1/-1}
+#pickList .check{min-height:32px;font-size:13px!important}
+body:not(.src-beat) .rate2{display:none}
 .randrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
 .dice{display:inline-grid;place-items:center;width:32px;height:30px;flex:none;border:0;border-radius:7px;background:none;color:var(--mute);cursor:pointer;padding:0}
 .dice:hover{color:var(--ink);background:#2a2a30}
@@ -178,6 +188,13 @@ body.perf.ui .exit{opacity:1}
       <h2>Looks</h2>
       <div class="seg small" id="catSeg" aria-label="Look family"></div>
       <div class="presets" id="presets"></div>
+      <div class="sub">Make new looks from one color</div>
+      <div class="maker">
+        <input type="color" id="mkCol" value="#a8d8d6" aria-label="Base color">
+        <select id="mkVibe" aria-label="Vibe"></select>
+        <button class="btn primary" id="mkBtn">Make looks</button>
+      </div>
+      <div class="presets" id="mkGrid" style="margin-top:8px"></div>
       <div class="randrow">
         <button class="btn primary" id="randAll"><span class="dice-i"></span>Randomize everything</button>
         <button class="btn" id="undoBtn" disabled>Undo</button>
@@ -198,17 +215,48 @@ body.perf.ui .exit{opacity:1}
 
     <section>
       <h2>Autopilot</h2>
-      <button class="btn primary" id="autoBtn" style="width:100%">Start autopilot</button>
+      <div class="pair" style="margin-top:0">
+        <button class="btn primary" id="autoBtn">Start autopilot</button>
+        <button class="btn" id="autoNow">Change now</button>
+      </div>
       <div class="row">
-        <label>Change every<select id="autoEvery"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option></select></label>
+        <label>Change every<select id="autoEvery"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option></select></label>
+        <label>Timing<select id="autoVary"><option value="steady">On the phrase</option><option value="loose">Loose</option></select></label>
+      </div>
+      <div class="row">
         <label>Looks from<select id="autoPool"></select></label>
+        <label>Switch style<select id="autoTrans"><option value="cut">Cut on the bar</option><option value="beat">Ease in over 1 beat</option><option value="bar">Ease in over 1 bar</option></select></label>
+      </div>
+      <details class="picks" id="pickBox"><summary>Pick the looks it can use</summary><div id="pickList"></div></details>
+      <div class="row">
+        <label>Follow the music's energy<input type="range" id="autoMatch" min="0" max="1" step="0.05"></label>
+        <label>Calmer or wilder<input type="range" id="autoLean" min="-0.5" max="0.5" step="0.05"></label>
+      </div>
+      <div class="sub">What it can change</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="chFx">Effects</label>
+        <label class="check"><input type="checkbox" id="chCol">Colors</label>
+        <label class="check"><input type="checkbox" id="chGlow">Glow</label>
+        <label class="check"><input type="checkbox" id="chWarp">Warps</label>
+        <label class="check"><input type="checkbox" id="chRate">Beat rates</label>
+      </div>
+      <div class="sub">Leave these lines alone</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="lock0">Long</label>
+        <label class="check"><input type="checkbox" id="lock1">Left</label>
+        <label class="check"><input type="checkbox" id="lock2">Right</label>
+        <label class="check"><input type="checkbox" id="lock3">Small</label>
       </div>
       <div class="row">
         <label style="grid-column:1/-1">Colors<select id="autoColors"></select></label>
       </div>
       <div class="row">
-        <label class="check"><input type="checkbox" id="autoDrops">Jump to a big look on drops</label>
-        <label class="check"><input type="checkbox" id="autoMangle">Mangle on drops</label>
+        <label class="check"><input type="checkbox" id="autoShuffle">Shuffle colors between lines</label>
+        <label class="check"><input type="checkbox" id="autoDrops">Big look on drops</label>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="autoMangle">Warp on drops</label>
+        <label>Drop warp lasts<select id="autoDropBars"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
       </div>
       <p class="status" id="autoMsg">Off. Autopilot changes looks on bar lines, picks calmer or wilder looks to match how loud the music is, and keeps every switch inside one color palette.</p>
     </section>
@@ -220,14 +268,35 @@ body.perf.ui .exit{opacity:1}
 
     <section>
       <h2>Mangle</h2>
-      <p class="note" style="margin-top:0">Warps the whole logo to the music. It stays close to the original when the music is quiet and turns into something new on the loud parts.</p>
+      <p class="note" style="margin-top:0">Warps the whole logo to the music. Stack two warps, and let them bend the background too.</p>
+      <div class="seg small" id="mgLayer" style="margin-top:10px;width:100%"><button data-k="0">Warp 1</button><button data-k="1">Warp 2</button></div>
       <div class="row">
-        <label><span class="lt">Warp<button type="button" class="dice" data-r="mgMode" title="Random warp" aria-label="Random warp"></button></span><select id="mgMode"></select></label>
+        <label><span class="lt">Warp<button type="button" class="dice" data-r="mgAll" title="Random warp settings" aria-label="Random warp settings"></button></span><select id="mgMode"></select></label>
         <label><span class="lt">Reacts to<button type="button" class="dice" data-r="mgBand" title="Random sound for the warp" aria-label="Random sound for the warp"></button></span><select id="mgBand"></select></label>
       </div>
       <div class="row">
-        <label style="grid-column:1/-1"><span class="lt">Amount<button type="button" class="dice" data-r="mgAmt" title="Random warp amount" aria-label="Random warp amount"></button></span><input type="range" id="mgAmt" min="0" max="1.5" step="0.01"></label>
+        <label><span class="lt">Amount<button type="button" class="dice" data-r="mgAmt" title="Random warp amount" aria-label="Random warp amount"></button></span><input type="range" id="mgAmt" min="0" max="1.5" step="0.01"></label>
+        <label>Speed<input type="range" id="mgSpeed" min="0" max="3" step="0.05"></label>
       </div>
+      <div class="row">
+        <label>Size<input type="range" id="mgSize" min="0.25" max="4" step="0.05"></label>
+        <label>Angle<input type="range" id="mgAngle" min="-180" max="180" step="1"></label>
+      </div>
+      <div class="row">
+        <label>Center left or right<input type="range" id="mgCx" min="-0.5" max="0.5" step="0.01"></label>
+        <label>Center up or down<input type="range" id="mgCy" min="-0.5" max="0.5" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label>Smooth or punchy<input type="range" id="mgPunch" min="0" max="1" step="0.05"></label>
+        <label>Kaleidoscope pieces<select id="mgPieces"><option value="0">Change on hits</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>10</option><option>12</option></select></label>
+      </div>
+      <div class="row">
+        <label class="rate2" style="grid-column:1/-1">Beat clock rate<select id="mgRate"></select></label>
+      </div>
+      <div class="row">
+        <label style="grid-column:1/-1">Warp the background too<input type="range" id="bgWarp" min="0" max="1" step="0.01"></label>
+      </div>
+      <div class="pair"><button class="btn" id="mgReset">Reset this warp</button><button class="btn" id="mgOff">Turn both off</button></div>
     </section>
 
     <section>
@@ -238,9 +307,12 @@ body.perf.ui .exit{opacity:1}
       </div>
       <div class="media">
         <label class="btn">Choose image or video<input type="file" id="mediaFile" accept="image/*,video/*,.mp4,.mov,.m4v,.webm"></label>
+        <button class="btn" id="camBtn">Use a camera</button>
+        <button class="btn" id="screenBtn">Capture a screen or tab</button>
         <button class="btn" id="mediaClear" hidden>Remove</button>
       </div>
-      <p class="note" id="mediaNote">Put a photo or video behind the logo. If the video has sound, the lines react to it.</p>
+      <select id="camSel" hidden aria-label="Camera" style="width:100%;margin-top:8px"></select>
+      <p class="note" id="mediaNote">Put a photo, video, live camera or captured screen behind the logo. If a video or shared tab has sound, the lines react to it. Capture cards and virtual cameras (OBS, NDI, your phone) show up as cameras.</p>
       <div id="frameCtl" hidden>
         <div class="sub">Frame the background</div>
         <div class="seg small" id="fitSeg"><button data-fit="cover">Fill the frame</button><button data-fit="contain">Fit inside</button></div>
@@ -258,7 +330,7 @@ body.perf.ui .exit{opacity:1}
         </div>
         <div class="row">
           <label>Crop bottom<input type="range" id="cropB" min="0" max="45" step="0.5"></label>
-          <span></span>
+          <label class="check"><input type="checkbox" id="bgFlip">Flip left to right</label>
         </div>
         <div class="pair">
           <button class="btn" id="adjustBtn" aria-pressed="false">Drag on preview</button>
@@ -369,6 +441,7 @@ body.perf.ui .exit{opacity:1}
         <kbd>Z</kbd><span>Undo</span>
         <kbd>T</kbd><span>Tap tempo</span>
         <kbd>A</kbd><span>Autopilot on or off</span>
+        <kbd>N</kbd><span>Autopilot: change now</span>
       </div>
       <p class="note">These are the starting keys. Change any of them, or add MIDI, under Key and MIDI triggers. You can also drop a song, image, video or presets file anywhere on the page.</p>
     </section>
@@ -494,12 +567,17 @@ const RATES = [
   {id:'t4', name:'1/4 triplet', d:2/3}, {id:'t8', name:'1/8 triplet', d:1/3}, {id:'d8', name:'Dotted 1/8', d:.75}
 ];
 const RI = Object.fromEntries(RATES.map(r => [r.id, r]));
-const MANGLES = ['Off','Twist','Kaleidoscope','Melt','Mirror','Squash','Flag wave','Explode','Tile','Liquify','Fuse'];
+const MANGLES = ['Off','Twist','Kaleidoscope','Melt','Mirror','Squash','Flag wave','Explode','Tile','Liquify','Fuse','Displace'];
 const FONTS = [
+  ...(window.__HAS_NHD ? [{name:'Neue Haas Display', w:300}] : []),
   {name:'Bebas Neue', w:400}, {name:'Anton', w:400}, {name:'Archivo', w:800}, {name:'Space Grotesk', w:700},
   {name:'Playfair Display', w:700}, {name:'Permanent Marker', w:400}, {name:'Monoton', w:400}, {name:'Rubik Mono One', w:400}
 ];
-const LOOK_KEYS = ['lines','bg','bgCol','outline','ink','glow','size','grain','sens','bgDim','mangle'];
+const LOOK_KEYS = ['lines','bg','bgCol','outline','ink','glow','size','grain','sens','bgDim','mangle','mangle2','bgWarp'];
+const MG_DEFAULT = {mode:'Off', amt:.7, band:'bass', speed:1, size:1, angle:0, cx:0, cy:0, pieces:0, punch:.5, rate:'pattern'};
+const cleanMg = (m, d) => ({mode:MANGLES.includes(m.mode) ? m.mode : d.mode, amt:num(m.amt, 0, 1.5, d.amt), band:m.band in BI ? m.band : d.band,
+  speed:num(m.speed, 0, 3, 1), size:num(m.size, .25, 4, 1), angle:num(m.angle, -180, 180, 0), cx:num(m.cx, -.5, .5, 0), cy:num(m.cy, -.5, .5, 0),
+  pieces:Math.round(num(m.pieces, 0, 12, 0)), punch:num(m.punch, 0, 1, .5), rate:m.rate in RI ? m.rate : 'pattern'});
 const HEX = /^#[0-9a-f]{6}$/i;
 const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 function cleanLook(c){
@@ -507,7 +585,9 @@ function cleanLook(c){
   if (Array.isArray(c.lines) && c.lines.length === 4) o.lines = c.lines.map(l => ({
     band: l && l.band in BI ? l.band : 'kick', fx: l && FX.includes(l.fx) ? l.fx : 'Pulse',
     amt: num(l && l.amt, 0, 2, 1), col: l && HEX.test(l.col) ? l.col : '#ffffff', rate: l && l.rate in RI ? l.rate : 'pattern'}));
-  if (c.mangle && typeof c.mangle === 'object') o.mangle = {mode: MANGLES.includes(c.mangle.mode) ? c.mangle.mode : 'Off', amt: num(c.mangle.amt, 0, 1.5, .7), band: c.mangle.band in BI ? c.mangle.band : 'bass'};
+  if (c.mangle && typeof c.mangle === 'object') o.mangle = cleanMg(c.mangle, MG_DEFAULT);
+  if (c.mangle2 && typeof c.mangle2 === 'object') o.mangle2 = cleanMg(c.mangle2, {...MG_DEFAULT, band:'kick'});
+  if (c.bgWarp != null) o.bgWarp = num(c.bgWarp, 0, 1, 0);
   if (['transparent','black','white','green','custom','media'].includes(c.bg)) o.bg = c.bg;
   if (HEX.test(c.bgCol)) o.bgCol = c.bgCol;
   if (HEX.test(c.ink)) o.ink = c.ink;
@@ -522,10 +602,11 @@ function cleanLook(c){
 
 const DEFAULT = {src:'beat', look:'look:0', lines:PRESETS[0].l.map(([band,fx,amt])=>({band,fx,amt,col:'#ffffff',rate:'pattern'})),
   bg:'transparent', bgCol:'#1a1030', outline:true, ink:'#151515', glow:.35, size:1, grain:.07, sens:.5, bgDim:.25, keepCol:false,
-  mangle:{mode:'Off', amt:.7, band:'bass'},
+  mangle:{...MG_DEFAULT}, mangle2:{...MG_DEFAULT, band:'kick'}, bgWarp:0, bgFlip:false,
   bgFit:'cover', bgZoom:1, bgX:0, bgY:0, crop:{l:0, r:0, t:0, b:0},
-  txt:{title:'', sub:'', font:'Bebas Neue', size:9, color:'#ffffff', y:86, align:'center', layer:'front', react:'pulse', band:'kick', amt:1, upper:true, spacing:4},
-  auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true},
+  txt:{title:'', sub:'', font:window.__HAS_NHD ? 'Neue Haas Display' : 'Bebas Neue', size:9, color:'#ffffff', y:86, align:'center', layer:'front', react:'pulse', band:'kick', amt:1, upper:true, spacing:4},
+  auto:{every:'8', drops:true, pool:'all', colors:'current', mangle:true, vary:'steady', match:.7, lean:0, chFx:true, chCol:true, chWarp:false, chRate:false, chGlow:true, lock:[false,false,false,false], shuffle:true, trans:'cut', dropBars:'8', picks:[]},
+  mk:{col:'#a8d8d6', vibe:'Chill'},
   sync:false, lookCat:'Classic', batch:'cat', loopBars:'4', loopFmt:'video',
   ar:'9:16', len:'15', fps:'30', bpm:124};
 let cfg = structuredClone(DEFAULT);
@@ -561,10 +642,20 @@ try {
       if (['4','8','16','32'].includes(a.every)) d.every = a.every;
       if (typeof a.drops === 'boolean') d.drops = a.drops;
       if (typeof a.mangle === 'boolean') d.mangle = a.mangle;
+      if (['1','2','4','8','16','32'].includes(a.every)) d.every = a.every;
+      if (['steady','loose'].includes(a.vary)) d.vary = a.vary;
+      d.match = num(a.match, 0, 1, .7); d.lean = num(a.lean, -.5, .5, 0);
+      for (const k of ['chFx','chCol','chWarp','chRate','chGlow','shuffle']) if (typeof a[k] === 'boolean') d[k] = a[k];
+      if (Array.isArray(a.lock) && a.lock.length === 4) d.lock = a.lock.map(Boolean);
+      if (['cut','beat','bar'].includes(a.trans)) d.trans = a.trans;
+      if (['4','8','16'].includes(a.dropBars)) d.dropBars = a.dropBars;
+      if (Array.isArray(a.picks)) d.picks = a.picks.filter(x => typeof x === 'string').slice(0, 200);
       if (typeof a.pool === 'string') d.pool = a.pool;
       if (typeof a.colors === 'string') d.colors = a.colors;
     }
     if (CATS.includes(s.lookCat)) cfg.lookCat = s.lookCat;
+    cfg.bgFlip = !!s.bgFlip;
+    if (s.mk && typeof s.mk === 'object') { if (HEX.test(s.mk.col)) cfg.mk.col = s.mk.col; if (typeof s.mk.vibe === 'string') cfg.mk.vibe = s.mk.vibe; }
     if (['cat','mine'].includes(s.batch)) cfg.batch = s.batch;
     if (['1','2','4','8'].includes(s.loopBars)) cfg.loopBars = s.loopBars;
     if (['video','png'].includes(s.loopFmt)) cfg.loopFmt = s.loopFmt;
@@ -605,8 +696,12 @@ uniform vec3 uTxtCol;
 uniform vec4 uTxtX;
 uniform vec2 uTxtC;
 uniform float uTxtGlow;
-uniform int uMg;
-uniform float uMgA, uMgE, uMgH, uMgP, uMgS;
+uniform int uMgM[2];
+uniform vec4 uMgV[2];   // amount, energy, hit, phase
+uniform vec4 uMgC[2];   // speed, size, angle (radians), pieces (0 = change on hits)
+uniform vec3 uMgO[2];   // centre offset x, y (logo px), seed
+uniform float uBgWarp;
+uniform int uBgFlip;
 out vec4 outC;
 float gS = 1.;
 const vec2 TILE = vec2(${TILE[0]}.,${TILE[1]}.);
@@ -628,38 +723,65 @@ struct L { vec3 d; float d2; float glow; float alpha; float spark; float ghost; 
 vec2 rot2(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(c*v.x - s*v.y, s*v.x + c*v.y); }
 float smin(float a, float b, float k){ float h = clamp(.5 + .5*(b - a)/max(k, 1e-3), 0., 1.); return mix(b, a, h) - k*h*(1. - h); }
 
-/* Mangle: warps the whole logo before each stroke's own effect */
-vec2 mangle(vec2 p){
-  vec2 c = uCenter, r = p - c; float m = uMgA, E = uMgE, H = uMgH, P = uMgP;
-  if (uMg == 1) {            // Twist: swirl around the centre
-    float th = m*(.5 + 2.2*E + 1.6*H)*exp(-length(r)/420.)*sin(P*.5 + 1.2);
+/* the background colour at a screen offset from the centre (pixels, y down) */
+vec4 bgAt(vec2 so){
+  if (uBgMode != 1) return vec4(uBg.rgb*uBg.a, uBg.a);
+  vec2 cs = uBgSize*(uBgRect.zw - uBgRect.xy);
+  float sc = (uBgFit == 0 ? max(uRes.x/cs.x, uRes.y/cs.y) : min(uRes.x/cs.x, uRes.y/cs.y))*uBgXf.x;
+  vec2 q = (so - uBgXf.yz*uRes*.5)/sc + cs*.5;
+  if (uBgFlip == 1) q.x = cs.x - q.x;
+  if (q.x >= 0. && q.y >= 0. && q.x <= cs.x && q.y <= cs.y) return vec4(texture(uBgTex, (uBgRect.xy*uBgSize + q)/uBgSize).rgb*(1. - uBgDim), 1.);
+  return vec4(uBgFill.rgb, 1.);
+}
+float lumAt(vec2 p){
+  if (uBgMode != 1) return fbm(p*.004 + vec2(uTime*.05, 0.));
+  return dot(bgAt((p - uCenter)*uFit).rgb, vec3(.299, .587, .114));
+}
+
+/* Mangle: warps the whole logo (and optionally the background), two layers */
+vec2 mangle(vec2 p, int k){
+  int md = uMgM[k];
+  if (md == 0 || md == 7 || md == 10) return p;
+  float m = uMgV[k].x, E = uMgV[k].y, H = uMgV[k].z, P = uMgV[k].w;
+  float spd = uMgC[k].x, sz = max(.1, uMgC[k].y), ang = uMgC[k].z, pcs = uMgC[k].w, S = uMgO[k].z, T = uTime*spd;
+  vec2 c = uCenter + uMgO[k].xy, r = p - c;
+  if (md == 1) {             // Twist
+    float th = m*(.5 + 2.2*E + 1.6*H)*exp(-length(r)/(420.*sz))*sin(P*.5 + 1.2 + ang);
     return c + rot2(r, th);
-  } else if (uMg == 2) {     // Kaleidoscope: mirrored wedges, segment count jumps on hits
-    float n = 3. + mod(uMgS, 5.), seg = 6.28318/n, base = -1.1 + P*.12;
+  } else if (md == 2) {      // Kaleidoscope
+    float n = pcs > 1.5 ? pcs : 3. + mod(S, 5.), seg = 6.28318/n, base = -1.1 + ang + P*.12;
     float z = 1. + m*(.14*H + .05*E);
     float a = atan(r.y, r.x) - base; a = mod(a, seg); a = abs(a - seg*.5) + base;
-    gS = z;
-    return c + vec2(cos(a), sin(a))*length(r)*z;
-  } else if (uMg == 3) {     // Melt: drips run downward
-    float drip = pow(max(0., fbm(vec2(p.x*.018, uTime*.1 + P*.05)) - .36)*2.6, 1.4);
-    return p - vec2(0., m*(30. + 190.*E + 110.*H)*drip*smoothstep(-650., 500., r.y));
-  } else if (uMg == 4) {     // Mirror: a moving fold makes it symmetric
-    vec2 q = p;
-    if (mod(uMgS, 2.) < 1.) { float ax = c.x + m*(50.*sin(P*.4) + 70.*(E - .3)); q.x = ax + abs(p.x - ax); }
-    else { float ay = c.y + m*(80.*sin(P*.35) + 90.*(E - .3)); q.y = ay - abs(p.y - ay); }
-    return q;
-  } else if (uMg == 5) {     // Squash: rubbery stretch on hits
-    float k = m*(.38*H + .1*E);
-    return c + r*vec2(1./(1. + k), 1./max(.4, 1. - .7*k));
-  } else if (uMg == 6) {     // Flag wave
-    return p + m*vec2((10. + 48.*E + 26.*H)*sin(p.y*.011 - uTime*3. - P), (6. + 22.*E)*sin(p.x*.014 + uTime*2.));
-  } else if (uMg == 8) {     // Tile: repeats appear as it gets louder
-    float z = 1. + m*(.5 + 1.*E + .7*H); gS = z;
-    vec2 cell = vec2(780., 1330.), q = r*z;
+    gS *= z;
+    return c + vec2(cos(a), sin(a))*length(r)*z/sz;
+  } else if (md == 3) {      // Melt, in the direction of the angle
+    vec2 dn = rot2(vec2(0., 1.), ang), pe = vec2(dn.y, -dn.x);
+    float drip = pow(max(0., fbm(vec2(dot(p, pe)*.018/sz, T*.1 + P*.05)) - .36)*2.6, 1.4);
+    return p - dn*m*(30. + 190.*E + 110.*H)*drip*smoothstep(-650., 500., dot(r, dn));
+  } else if (md == 4) {      // Mirror across a moving line
+    float a = ang + (mod(S, 2.) < 1. ? 0. : 1.5708);
+    vec2 nr = vec2(cos(a), sin(a));
+    float dd = dot(r, nr) - m*(50.*sin(P*.4) + 70.*(E - .3))*sz;
+    return dd < 0. ? p - 2.*dd*nr : p;
+  } else if (md == 5) {      // Squash
+    float q = m*(.38*H + .1*E);
+    vec2 rr = rot2(r, -ang)*vec2(1./(1. + q), 1./max(.4, 1. - .7*q));
+    return c + rot2(rr, ang);
+  } else if (md == 6) {      // Flag wave
+    vec2 rr = rot2(r, -ang);
+    rr += m*vec2((10. + 48.*E + 26.*H)*sin(rr.y*.011/sz - T*3. - P), (6. + 22.*E)*sin(rr.x*.014/sz + T*2.));
+    return c + rot2(rr, ang);
+  } else if (md == 8) {      // Tile
+    float z = 1. + m*(.5 + 1.*E + .7*H); gS *= z;
+    vec2 cell = vec2(780., 1330.)*sz, q = rot2(r, -ang)*z;
     return c + mod(q + cell*.5, cell) - cell*.5;
-  } else if (uMg == 9) {     // Liquify: big slow warp
-    vec2 w = vec2(fbm(p*.003 + vec2(uTime*.08, P*.15)), fbm(p*.003 + vec2(4.1, -uTime*.08 + P*.15))) - .5;
+  } else if (md == 9) {      // Liquify
+    vec2 w = vec2(fbm(p*.003/sz + vec2(T*.08, P*.15)), fbm(p*.003/sz + vec2(4.1, -T*.08 + P*.15))) - .5;
     return p + w*m*(140. + 280.*E + 140.*H);
+  } else if (md == 11) {     // Displace: the background's light and dark push the logo around
+    float e = 6.*sz;
+    vec2 g = vec2(lumAt(p + vec2(e, 0.)) - lumAt(p - vec2(e, 0.)), lumAt(p + vec2(0., e)) - lumAt(p - vec2(0., e)));
+    return p + rot2(g, ang)*m*(260. + 900.*E + 500.*H) + rot2(vec2(0., 1.), ang)*(lumAt(p) - .5)*m*(30. + 90.*H);
   }
   return p;
 }
@@ -800,20 +922,24 @@ void main(){
   vec2 fc = gl_FragCoord.xy;
   vec2 p = vec2(fc.x - uRes.x*.5, uRes.y*.5 - fc.y)/uFit + uCenter;
   float gr = vn(p*.35)*.6 + vn(p*1.1)*.4;
-  vec2 pw = mangle(p);
-  float dr[4];
-  float fz = uMgA*clamp(.12 + .3*uMgE + .5*uMgH, 0., .8);   // Fuse: how far strokes pull toward the centre
-  if (uMg == 10) for (int j = 0; j < 4; j++) dr[j] = sd(j, pw + (uAx[j].xy - uCenter)*fz);
+  vec2 pw = mangle(mangle(p, 1), 0);
+  int ke = uMgM[0] == 7 ? 0 : uMgM[1] == 7 ? 1 : -1, kf = uMgM[0] == 10 ? 0 : uMgM[1] == 10 ? 1 : -1;
+  float dr[4], fz = 0.;
+  vec2 fc0 = uCenter;
+  if (kf >= 0) {             // Fuse: how far strokes pull toward the centre
+    fz = uMgV[kf].x*clamp(.12 + .3*uMgV[kf].y + .5*uMgV[kf].z, 0., .8); fc0 = uCenter + uMgO[kf].xy;
+    for (int j = 0; j < 4; j++) dr[j] = sd(j, pw + (uAx[j].xy - fc0)*fz);
+  }
   vec4 acc = vec4(0.);
   for (int i = 0; i < 4; i++) {
     vec2 pi = pw;
-    if (uMg == 7) pi -= normalize(uAx[i].xy - uCenter + vec2(.01))*uMgA*(30.*uMgE + 110.*uMgH);   // Explode
-    if (uMg == 10) pi += (uAx[i].xy - uCenter)*fz;
+    if (ke >= 0) pi -= normalize(uAx[i].xy - uCenter - uMgO[ke].xy + vec2(.01))*uMgV[ke].x*(30.*uMgV[ke].y + 110.*uMgV[ke].z)*uMgC[ke].y;   // Explode
+    if (kf >= 0) pi += (uAx[i].xy - fc0)*fz;
     L l = fx(i, pi);
     l.d /= gS;
-    if (uMg == 10) {         // Fuse: strokes grow bridges toward each other
+    if (kf >= 0) {           // Fuse: strokes melt into each other
       float o = 1e5; for (int j = 0; j < 4; j++) if (j != i) o = min(o, dr[j]);
-      float k = uMgA*(18. + 50.*uMgE + 40.*uMgH);
+      float k = uMgV[kf].x*(18. + 50.*uMgV[kf].y + 40.*uMgV[kf].z)*uMgC[kf].y;
       l.d = min(l.d, vec3(max(smin(l.d.r, o, k), -o), max(smin(l.d.g, o, k), -o), max(smin(l.d.b, o, k), -o)));
     }
     vec3 col = uCol[i];
@@ -842,14 +968,7 @@ void main(){
     if (uFocus >= 0 && uFocus != i) ln *= .18;
     acc = ln + acc*(1. - ln.a);
   }
-  vec4 bg = vec4(uBg.rgb*uBg.a, uBg.a);
-  if (uBgMode == 1) {
-    vec2 cs = uBgSize*(uBgRect.zw - uBgRect.xy);
-    float sc = (uBgFit == 0 ? max(uRes.x/cs.x, uRes.y/cs.y) : min(uRes.x/cs.x, uRes.y/cs.y))*uBgXf.x;
-    vec2 q = (vec2(fc.x - uRes.x*.5, uRes.y*.5 - fc.y) - uBgXf.yz*uRes*.5)/sc + cs*.5;
-    if (q.x >= 0. && q.y >= 0. && q.x <= cs.x && q.y <= cs.y) bg = vec4(texture(uBgTex, (uBgRect.xy*uBgSize + q)/uBgSize).rgb*(1. - uBgDim), 1.);
-    else bg = vec4(uBgFill.rgb, 1.);
-  }
+  vec4 bg = bgAt((mix(p, pw, uBgWarp) - uCenter)*uFit);
   vec4 tx = txt(fc);
   if (uTxtFront == 0) bg = tx + bg*(1. - tx.a);
   outC = acc + bg*(1. - acc.a);
@@ -868,7 +987,7 @@ if (gl) {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pg, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  for (const n of ['uSdf','uRes','uCenter','uFit','uTime','uOutline','uGlow','uGrain','uBg','uInk','uFocus','uE','uH','uP','uA','uSeed','uFx','uCol','uAx','uT','uBgTex','uBgMode','uBgSize','uBgDim','uBgRect','uBgFill','uBgXf','uBgFit','uTxt','uTxtOn','uTxtFront','uTxtCol','uTxtX','uTxtC','uTxtGlow','uMg','uMgA','uMgE','uMgH','uMgP','uMgS'])
+  for (const n of ['uSdf','uRes','uCenter','uFit','uTime','uOutline','uGlow','uGrain','uBg','uInk','uFocus','uE','uH','uP','uA','uSeed','uFx','uCol','uAx','uT','uBgTex','uBgMode','uBgSize','uBgDim','uBgRect','uBgFill','uBgXf','uBgFit','uTxt','uTxtOn','uTxtFront','uTxtCol','uTxtX','uTxtC','uTxtGlow','uMgM','uMgV','uMgC','uMgO','uBgWarp','uBgFlip'])
     U[n] = gl.getUniformLocation(pg, n);
   const ax = new Float32Array(16), tt = new Float32Array(8);
   META.lines.forEach((m, i) => { ax.set([m.c[0]*META.W, m.c[1]*META.H, m.ax[0], m.ax[1]], i*4); tt.set([m.t0, m.t1], i*2); });
@@ -971,16 +1090,22 @@ function draw(st, time){
   gl.uniform4fv(U.uBg, bg); gl.uniform3fv(U.uInk, hex(cfg.ink));
   gl.uniform1i(U.uFocus, st.focus ?? -1);
   gl.uniform1fv(U.uE, st.E); gl.uniform1fv(U.uH, st.H); gl.uniform1fv(U.uP, st.P); gl.uniform1fv(U.uSeed, st.S);
-  gl.uniform1fv(U.uA, cfg.lines.map(l => +l.amt));
+  const tr = typeof auto !== 'undefined' ? auto.tr : null;
+  let tk = 1;
+  if (tr) { tk = Math.max(0, Math.min(1, (time - tr.t0)/tr.dur)); tk = tk*tk*(3 - 2*tk); if (time - tr.t0 >= tr.dur || time < tr.t0 - 1) auto.tr = null; }
+  gl.uniform1fv(U.uA, cfg.lines.map((l, i) => +l.amt*(tr && !tr.keep[i] ? tk : 1)));
   gl.uniform1iv(U.uFx, cfg.lines.map(l => FX.indexOf(l.fx)));
-  gl.uniform3fv(U.uCol, cfg.lines.flatMap(l => hex(l.col)));
+  gl.uniform3fv(U.uCol, cfg.lines.flatMap((l, i) => { const c = hex(l.col); if (!tr) return c; const f = hex(tr.from[i]); return c.map((v, j) => f[j] + (v - f[j])*tk); }));
   const cr = cfg.crop;
   gl.uniform4f(U.uBgRect, cr.l/100, cr.t/100, 1 - cr.r/100, 1 - cr.b/100);
   gl.uniform3f(U.uBgXf, cfg.bgZoom, cfg.bgX, cfg.bgY); gl.uniform1i(U.uBgFit, cfg.bgFit === 'contain' ? 1 : 0);
   gl.uniform4fv(U.uBgFill, [...hex(cfg.bgCol), 1]);
-  const M = cfg.mangle;
-  gl.uniform1i(U.uMg, Math.max(0, MANGLES.indexOf(M.mode))); gl.uniform1f(U.uMgA, +M.amt);
-  gl.uniform1f(U.uMgE, st.mE || 0); gl.uniform1f(U.uMgH, st.mH || 0); gl.uniform1f(U.uMgP, st.mP || 0); gl.uniform1f(U.uMgS, st.mS || 0);
+  const Ms = [cfg.mangle, cfg.mangle2], sm = st.m || [{E:0,H:0,P:0,S:0},{E:0,H:0,P:0,S:0}];
+  gl.uniform1iv(U.uMgM, Ms.map(M => Math.max(0, MANGLES.indexOf(M.mode))));
+  gl.uniform4fv(U.uMgV, Ms.flatMap((M, k) => [+M.amt, sm[k].E, sm[k].H, sm[k].P]));
+  gl.uniform4fv(U.uMgC, Ms.flatMap(M => [+M.speed, +M.size, M.angle*Math.PI/180, +M.pieces]));
+  gl.uniform3fv(U.uMgO, Ms.flatMap((M, k) => [M.cx*676, M.cy*1205, sm[k].S]));
+  gl.uniform1f(U.uBgWarp, +cfg.bgWarp); gl.uniform1i(U.uBgFlip, cfg.bgFlip ? 1 : 0);
   const T = cfg.txt, tOn = !!(T.title.trim() || T.sub.trim());
   gl.uniform1i(U.uTxtOn, tOn ? 1 : 0);
   if (tOn) {
@@ -1085,7 +1210,7 @@ class BeatClock {
 }
 
 /* per-line state driven by band values */
-function lineState(){ return {E:new Float32Array(4), H:new Float32Array(4), P:new Float32Array(4), S:new Float32Array([11,23,37,51]), mE:0, mH:0, mP:0, mS:3, B:null, focus:-1}; }
+function lineState(){ return {E:new Float32Array(4), H:new Float32Array(4), P:new Float32Array(4), S:new Float32Array([11,23,37,51]), m:[{E:0, H:0, P:0, S:3}, {E:0, H:0, P:0, S:7}], B:null, focus:-1}; }
 /* bc: the beat clock when it drives the visuals, so lines with their own rate pulse at that division */
 function updateLines(st, bands, dt, rand = Math.random, bc = null){
   cfg.lines.forEach((l, i) => {
@@ -1094,9 +1219,12 @@ function updateLines(st, bands, dt, rand = Math.random, bc = null){
     st.P[i] += dt*(.6 + 3.5*b.lvl*Math.max(.3, +l.amt));
     if (b.onset) st.S[i] = rand()*997;
   });
-  const m = bands[BI[cfg.mangle.band]];
-  st.mE = m.lvl; st.mH = m.hit; st.mP += dt*(.4 + 2.5*m.lvl*Math.max(.3, +cfg.mangle.amt));
-  if (m.onset) st.mS = Math.floor(rand()*997);
+  [cfg.mangle, cfg.mangle2].forEach((M, k) => {
+    const s = st.m[k], b = (bc && M.rate && M.rate !== 'pattern' && bc.rate(4 + k, M.rate)) || bands[BI[M.band]], pu = M.punch ?? .5;
+    s.E = b.lvl*(1.5 - pu); s.H = b.hit*(.5 + pu);
+    s.P += dt*(.4 + 2.5*b.lvl*Math.max(.3, +M.amt))*(M.speed ?? 1);
+    if (b.onset) s.S = Math.floor(rand()*997);
+  });
   st.B = bands;
 }
 /* repeatable random numbers for exports */
@@ -1260,13 +1388,15 @@ async function loadMedia(file){
 }
 function clearMedia(keepBg){
   if (!media) return;
-  if (media.kind === 'video') { const v = media.el; v.pause(); v.removeAttribute('src'); v.load(); if (song && song.video === v) song.video = null; }
-  URL.revokeObjectURL(media.url); media = null;
+  if (media.live) { media.stream.getVideoTracks().forEach(t => t.stop()); media.el.srcObject = null; }
+  else if (media.kind === 'video') { const v = media.el; v.pause(); v.removeAttribute('src'); v.load(); if (song && song.video === v) song.video = null; }
+  if (media.url) URL.revokeObjectURL(media.url);
+  media = null; $('#camSel').hidden = true;
   $('#mediaClear').hidden = true; $('#mediaNote').textContent = 'Background removed.';
   if (!keepBg && cfg.bg === 'media') { cfg.bg = 'transparent'; paintBg(); persist(); }
 }
 function syncVideo(now){
-  const v = vid(); if (!v || exporting) return;
+  const v = vid(); if (!v || exporting || media.live) return;
   if (vidSynced() && cfg.src === 'song') {
     v.loop = false;
     if (playing) {
@@ -1300,6 +1430,56 @@ async function startLive(){
   }
 }
 function stopLive(){ if (!live) return; live.stream.getTracks().forEach(t => t.stop()); live = null; $('#liveBtn').textContent = 'Start live input'; $('#liveMsg').textContent = 'Live input stopped.'; }
+
+/* live feeds: a camera (capture cards and virtual cameras show up as cameras too) or a captured screen, window or tab */
+async function useLiveStream(stream, label){
+  clearMedia(true);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.srcObject = stream;
+  await v.play().catch(() => {});
+  await new Promise(res => { if (v.readyState >= 2) res(); else { v.onloadeddata = res; setTimeout(res, 4000); } });
+  media = {kind:'video', el:v, w:v.videoWidth || 1280, h:v.videoHeight || 720, name:label, url:null, live:true, stream, lastT:-1, lastFix:0};
+  v.addEventListener('resize', () => { if (media && media.el === v) { media.w = v.videoWidth || media.w; media.h = v.videoHeight || media.h; } });
+  const vt = stream.getVideoTracks()[0];
+  if (vt) vt.addEventListener('ended', () => { if (media && media.stream === stream) { clearMedia(false); $('#mediaNote').textContent = label + ' ended.'; } });
+  cfg.bg = 'media'; persist(); paintBg(); $('#mediaClear').hidden = false; ui.sync();
+  $('#mediaNote').textContent = label + ' is live behind the logo.';
+}
+const blockedMsg = what => window.claude ? `The ${what} is blocked on this hosted page. Open your GitHub link or the offline copy in Chrome to use it.` : `No access to the ${what}. Allow it for this page and try again.`;
+async function startCamera(deviceId){
+  const note = $('#mediaNote');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { note.textContent = 'This browser cannot use a camera.'; return; }
+  try {
+    const want = {width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:60}};
+    const stream = await navigator.mediaDevices.getUserMedia({video:deviceId ? {...want, deviceId:{exact:deviceId}} : want, audio:false});
+    const vt = stream.getVideoTracks()[0];
+    await useLiveStream(stream, vt && vt.label ? vt.label : 'Camera');
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const sel = $('#camSel');
+    sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Camera ' + (i + 1))}</option>`).join('');
+    const cur = vt && vt.getSettings ? vt.getSettings().deviceId : '';
+    if (cur) sel.value = cur;
+    sel.hidden = devs.length < 2;
+  } catch(e) { note.textContent = blockedMsg('camera'); }
+}
+async function startScreen(){
+  const note = $('#mediaNote');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { note.textContent = 'This browser cannot capture the screen.'; return; }
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:60}}, audio:true});
+    await useLiveStream(stream, 'Screen capture');
+    if (stream.getAudioTracks().length) useStreamAudio(stream, 'the shared tab or screen');
+  } catch(e) { if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') note.textContent = blockedMsg('screen capture'); else if (window.claude) note.textContent = blockedMsg('screen capture'); }
+}
+/* the sound of a captured tab drives the lines, through the live input path */
+function useStreamAudio(stream, label){
+  ensureCtx(); stopLive();
+  const as = new MediaStream(stream.getAudioTracks());
+  const node = ctx.createMediaStreamSource(as), an = ctx.createAnalyser(); an.fftSize = N; node.connect(an);
+  live = {stream:as, node, an, buf:new Float32Array(N), az:new Analyzer(ctx.sampleRate)};
+  setSrc('live');
+  $('#liveBtn').textContent = 'Stop live input'; $('#liveMsg').textContent = 'Reacting to the sound of ' + label + '.';
+}
 
 /* ---------- canvas sizing ---------- */
 const stage = $('#stage'), stagebox = $('#stagebox');
@@ -1388,6 +1568,58 @@ function applyLook(i){
   cfg.look = 'look:' + i; persist(); ui.fill(); toast(p.name);
 }
 presetsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyLook(+b.dataset.p); });
+
+/* look maker: one colour and a vibe become a palette and effect mixes */
+const VIBES = {
+  Chill:{h:[0, -20, 20, 8], s:[.45, .65], l:[.66, .8], fx:['Liquid','Wave','Shimmer','Echo','Ripple'], amt:[.5, .9], glow:[.3, .5], grain:.06, warp:.2, warps:['Liquify','Flag wave'], wamt:[.2, .5]},
+  Dreamy:{h:[0, -25, 30, 15], s:[.45, .6], l:[.78, .88], white:1, fx:['Liquid','Shimmer','Echo','Neon','Dissolve'], amt:[.6, 1], glow:[.55, .85], grain:.04, warp:.35, warps:['Liquify','Twist','Melt'], wamt:[.25, .6]},
+  Hype:{h:[0, 180, 120, 240], s:[.9, 1], l:[.56, .64], white:1, fx:['Pulse','Strobe','Glitch','Shatter','Ripple','Pixel'], amt:[1, 1.5], glow:[.4, .7], grain:.05, warp:.45, warps:['Squash','Explode','Kaleidoscope'], wamt:[.6, 1]},
+  Dark:{h:[0, -10, 10, 0], s:[.5, .75], l:[.42, .6], ink:.05, fx:['Dissolve','Echo','Glitch','Hologram','Pulse'], amt:[.8, 1.2], glow:[.2, .35], grain:.12, warp:.35, warps:['Melt','Mirror','Displace'], wamt:[.4, .8]},
+  Retro:{h:[0, 150, 210, 30], s:[.55, .72], l:[.6, .7], fx:['Halftone','Pixel','Hologram','Wave'], amt:[.8, 1.2], glow:[.2, .35], grain:.2, warp:.3, warps:['Flag wave','Tile','Mirror'], wamt:[.4, .8]},
+  Glitchy:{h:[0, 180, 300, 60], s:[.85, 1], l:[.55, .65], white:1, fx:['Glitch','Pixel','Hologram','Shatter'], amt:[1, 1.4], glow:[.25, .45], grain:.06, warp:.45, warps:['Tile','Mirror','Displace','Squash'], wamt:[.5, 1]},
+  Organic:{h:[0, -30, 12, 30], s:[.32, .52], l:[.6, .74], fx:['Liquid','Wave','Dissolve','Halftone'], amt:[.6, 1], glow:[.2, .35], grain:.15, warp:.35, warps:['Melt','Liquify'], wamt:[.3, .7]},
+  Minimal:{h:[0, 0, 0, 0], s:[.1, .3], l:[.85, .95], white:2, fx:['Pulse','Echo','Wave','Shimmer'], amt:[.35, .7], glow:[.15, .3], grain:.05, warp:0, warps:[], wamt:[0, 0]},
+  Psychedelic:{h:[0, 90, 180, 270], s:[.95, 1], l:[.58, .66], fx:['Liquid','Neon','Ripple','Echo','Wave'], amt:[1.1, 1.6], glow:[.6, .9], grain:.04, warp:.65, warps:['Kaleidoscope','Twist','Fuse','Liquify'], wamt:[.6, 1.1]},
+  Club:{h:[0, 180, 0, 180], s:[.95, 1], l:[.56, .62], white:1, fx:['Neon','Pulse','Strobe','Ripple','Glitch'], amt:[1, 1.3], glow:[.6, .9], grain:.04, warp:.35, warps:['Squash','Explode','Kaleidoscope'], wamt:[.6, 1]}
+};
+function hexHsl(hx){
+  const [r, g, b] = hex(hx), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn)/2;
+  let h = 0, s2 = 0;
+  if (mx !== mn) { const d = mx - mn; s2 = l > .5 ? d/(2 - mx - mn) : d/(mx + mn); h = (mx === r ? (g - b)/d + (g < b ? 6 : 0) : mx === g ? (b - r)/d + 2 : (r - g)/d + 4)*60; }
+  return [h, s2, l];
+}
+let made = [];
+function makeLooks(){
+  const V = VIBES[cfg.mk.vibe] || VIBES.Chill, [h0, s0] = hexHsl(cfg.mk.col), grey = s0 < .08;
+  made = [];
+  for (let n = 0; n < 6; n++) {
+    let cols = V.h.map(o => hsl((((h0 + o + rnd(-9, 9)) % 360) + 360) % 360, rnd(...V.s)*(grey ? .12 : 1), rnd(...V.l)));
+    const rot = n % 4; cols = cols.slice(rot).concat(cols.slice(0, rot));
+    for (let w = 0; w < (V.white || 0); w++) cols[(n + w*2 + 1) % 4] = hsl(h0, grey ? 0 : .28, .94);
+    if (n < 3) cols[n % 4] = cfg.mk.col;
+    const fxs = V.fx.slice().sort(() => Math.random() - .5);
+    const lines = [0,1,2,3].map(k => ({band:k === 0 ? (Math.random() < .6 ? 'kick' : pickR(['bass','mix'])) : pickR(['bass','snare','hats','mids','kick']), fx:k < fxs.length && Math.random() < .7 ? fxs[k] : pickR(V.fx), amt:+rnd(...V.amt).toFixed(2), col:cols[k]}));
+    made.push({name:`${cfg.mk.vibe} ${n + 1}`, lines, ink:hsl(h0, grey ? 0 : Math.min(.6, s0 + .1), V.ink ?? .14), bg:hsl(h0, grey ? 0 : Math.min(.5, s0), .07),
+      glow:+rnd(...V.glow).toFixed(2), grain:V.grain, warp:Math.random() < V.warp ? {...MG_DEFAULT, mode:pickR(V.warps), amt:+rnd(...V.wamt).toFixed(2), band:pickR(['kick','bass','mix'])} : null});
+  }
+  $('#mkGrid').innerHTML = made.map((m, i) => `<button data-m="${i}" title="${esc(m.lines.map(l => l.fx).join(', ') + (m.warp ? ' + ' + m.warp.mode + ' warp' : ''))}"><span>${esc(m.name)}</span><span class="pal">${m.lines.map(l => `<i style="background:${l.col}"></i>`).join('')}</span></button>`).join('');
+}
+$('#mkVibe').innerHTML = Object.keys(VIBES).map(v => `<option>${v}</option>`).join('');
+$('#mkBtn').addEventListener('click', makeLooks);
+$('#mkVibe').addEventListener('change', e => { cfg.mk.vibe = e.target.value; persist(); makeLooks(); });
+let mkT = 0;
+$('#mkCol').addEventListener('input', e => { cfg.mk.col = e.target.value; persist(); clearTimeout(mkT); mkT = setTimeout(makeLooks, 150); });
+$('#mkGrid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const m = made[+b.dataset.m]; if (!m) return;
+  pushUndo();
+  m.lines.forEach((x, k) => Object.assign(cfg.lines[k], {band:x.band, fx:x.fx, amt:x.amt, col:x.col}));
+  cfg.ink = m.ink; cfg.bgCol = m.bg; cfg.glow = m.glow; cfg.grain = m.grain;
+  cfg.mangle = m.warp ? {...m.warp} : {...cfg.mangle, mode:'Off'};
+  cfg.look = null; persist(); ui.fill();
+  $('#mkGrid').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  toast(m.name + ': save it under My presets to keep it');
+});
 function paintLooks(){
   presetsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(cfg.look === 'look:' + b.dataset.p)));
   document.querySelectorAll('#plist .pname').forEach(b => b.setAttribute('aria-pressed', String(cfg.look === 'preset:' + b.closest('.pi').dataset.id)));
@@ -1420,12 +1652,19 @@ linesEl.querySelectorAll('.ln').forEach(el => {
   $('#rate' + i).onchange = e => { cfg.lines[i].rate = e.target.value; custom(); };
 });
 
-/* mangle */
+/* mangle: two warp layers share one set of controls */
+let mgK = 0;
+const MG = () => mgK ? cfg.mangle2 : cfg.mangle;
 $('#mgMode').innerHTML = MANGLES.map(m => `<option>${m}</option>`).join('');
 $('#mgBand').innerHTML = BANDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-$('#mgMode').onchange = e => { cfg.mangle.mode = e.target.value; custom(); };
-$('#mgBand').onchange = e => { cfg.mangle.band = e.target.value; custom(); };
-$('#mgAmt').oninput = e => { cfg.mangle.amt = +e.target.value; custom(); };
+$('#mgRate').innerHTML = RATES.map(r => `<option value="${r.id}">${r.id === 'pattern' ? 'Follow its sound' : r.name}</option>`).join('');
+const paintMgK = seg($('#mgLayer'), 'k', () => String(mgK), v => { mgK = +v; fillMg(); });
+const MG_CTL = [['mgMode','mode'],['mgBand','band'],['mgAmt','amt',1],['mgSpeed','speed',1],['mgSize','size',1],['mgAngle','angle',1],['mgCx','cx',1],['mgCy','cy',1],['mgPunch','punch',1],['mgPieces','pieces',1],['mgRate','rate']];
+MG_CTL.forEach(([id, key, isNum]) => $('#' + id).addEventListener(id === 'mgMode' || id === 'mgBand' || id === 'mgPieces' || id === 'mgRate' ? 'change' : 'input', e => { MG()[key] = isNum ? +e.target.value : e.target.value; custom(); }));
+function fillMg(){ const M = MG(); MG_CTL.forEach(([id, key]) => $('#' + id).value = M[key]); $('#bgWarp').value = cfg.bgWarp; paintMgK(); }
+$('#bgWarp').addEventListener('input', e => { cfg.bgWarp = +e.target.value; custom(); });
+$('#mgReset').addEventListener('click', () => { pushUndo(); Object.assign(MG(), {...MG_DEFAULT, band:MG().band}); custom(); fillMg(); });
+$('#mgOff').addEventListener('click', () => { pushUndo(); cfg.mangle.mode = cfg.mangle2.mode = 'Off'; custom(); fillMg(); });
 
 /* style */
 const paintBg = seg($('#bgSeg'), 'bg', () => cfg.bg, v => {
@@ -1441,6 +1680,10 @@ $('#bgCol').addEventListener('input', () => { cfg.bg = 'custom'; paintBg(); });
 $('#allCol').addEventListener('input', e => { cfg.lines.forEach(l => l.col = e.target.value); cfg.look = null; persist(); ui.fill(); });
 $('#mediaFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadMedia(f); });
 $('#mediaClear').addEventListener('click', () => clearMedia(false));
+$('#camBtn').addEventListener('click', () => startCamera());
+$('#screenBtn').addEventListener('click', startScreen);
+$('#camSel').addEventListener('change', e => startCamera(e.target.value));
+$('#bgFlip').addEventListener('change', e => { cfg.bgFlip = e.target.checked; persist(); });
 
 /* background framing */
 const paintFit = seg($('#fitSeg'), 'fit', () => cfg.bgFit, v => { cfg.bgFit = v; persist(); });
@@ -1484,9 +1727,10 @@ function palette(){
 const RAND = {
   line: i => { RAND.band(i); RAND.fx(i); RAND.amt(i); RAND.rate(i); if (!cfg.keepCol) RAND.col(i); },
   rate: i => { cfg.lines[i].rate = Math.random() < .35 ? 'pattern' : pickR(RATES.slice(1)).id; },
-  mgMode: () => { cfg.mangle.mode = pickR(MANGLES.slice(1)); },
-  mgBand: () => { cfg.mangle.band = pickR(BANDS).id; },
-  mgAmt: () => { cfg.mangle.amt = +rnd(.3, 1.2).toFixed(2); },
+  mgMode: () => { MG().mode = pickR(MANGLES.slice(1)); },
+  mgBand: () => { MG().band = pickR(BANDS).id; },
+  mgAmt: () => { MG().amt = +rnd(.3, 1.2).toFixed(2); },
+  mgAll: () => { Object.assign(MG(), randWarp()); },
   band: i => { cfg.lines[i].band = pickR(BANDS).id; },
   fx: i => { cfg.lines[i].fx = pickR(FX.slice(0, -1)); },
   amt: i => { cfg.lines[i].amt = +rnd(.5, 1.6).toFixed(2); },
@@ -1501,10 +1745,16 @@ const RAND = {
   grain: () => { cfg.grain = +rnd(0, .22).toFixed(2); },
   bgDim: () => { cfg.bgDim = +rnd(0, .6).toFixed(2); }
 };
+function randWarp(){
+  return {mode:pickR(MANGLES.slice(1)), band:pickR(BANDS).id, amt:+rnd(.3, 1.1).toFixed(2), speed:+rnd(.5, 1.8).toFixed(2), size:+rnd(.6, 1.8).toFixed(2),
+    angle:Math.round(rnd(-180, 180)), cx:+rnd(-.2, .2).toFixed(2), cy:+rnd(-.2, .2).toFixed(2), pieces:pickR([0, 0, 3, 4, 6, 8]), punch:+rnd(.2, .9).toFixed(2), rate:'pattern'};
+}
 function randomizeAll(){
   pushUndo();
   for (let i = 0; i < 4; i++) { RAND.band(i); RAND.fx(i); RAND.amt(i); RAND.rate(i); }
-  if (Math.random() < .45) { RAND.mgMode(); RAND.mgBand(); RAND.mgAmt(); } else cfg.mangle.mode = 'Off';
+  cfg.mangle = Math.random() < .45 ? {...MG_DEFAULT, ...randWarp()} : {...cfg.mangle, mode:'Off'};
+  cfg.mangle2 = Math.random() < .2 ? {...MG_DEFAULT, ...randWarp(), band:'kick'} : {...cfg.mangle2, mode:'Off'};
+  cfg.bgWarp = media && Math.random() < .4 ? +rnd(.2, .8).toFixed(2) : 0;
   if (!cfg.keepCol) { RAND.allCol(); RAND.bg(); if (Math.random() < .3) RAND.ink(); else cfg.outline = Math.random() < .75; }
   RAND.glow(); RAND.grain(); RAND.size(); RAND.sens(); if (media) RAND.bgDim();
   cfg.look = null; persist(); ui.fill(); toast('Randomized');
@@ -1649,7 +1899,8 @@ const ACTIONS = [
   {id:'act:next', name:'Next look', key:'ArrowRight'},
   {id:'act:prev', name:'Previous look', key:'ArrowLeft'},
   {id:'act:tap', name:'Tap tempo', key:'t'},
-  {id:'act:auto', name:'Autopilot on or off', key:'a'}
+  {id:'act:auto', name:'Autopilot on or off', key:'a'},
+  {id:'act:autonext', name:'Autopilot: change now', key:'n'}
 ];
 const LOOK_DEFAULT_KEYS = ['1','2','3','4','5','6','7','8','9','0','-','='];
 const RESERVED = new Set([' ', 'f', 'Escape', 'Tab', 'Enter', 'Backspace', 'Delete', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'ContextMenu', 'Dead', 'Process', 'Unidentified']);
@@ -1680,6 +1931,7 @@ function renderTrig(){
       `<button class="chip${lk === 'midi' ? ' on' : ''}" data-id="${esc(it.id)}" data-kind="midi" aria-label="MIDI for ${esc(it.name)}">${lk === 'midi' ? 'Send MIDI' : (esc(midiLabel(t.midi)) || '<span class="dim">MIDI</span>')}</button></div>`;
   }).join('');
   document.querySelectorAll('#plist .pi').forEach(r => { const k = r.querySelector('.pkeys'); if (k) k.textContent = trigLabel('preset:' + r.dataset.id); });
+  if ($('#pickBox').open) renderPicks();
 }
 function endLearn(){ learn = null; clearTimeout(learnT); renderTrig(); }
 function assign(id, kind, val){ learn = null; clearTimeout(learnT); setTrigField(id, kind, val); toast(val ? (kind === 'key' ? keyLabel(val) : midiLabel(val)) + ' assigned' : 'Cleared'); }
@@ -1700,6 +1952,7 @@ function fire(id){
   else if (id === 'act:next' || id === 'act:prev') { const ids = lookIds(), i = ids.indexOf(cfg.look), n = ids.length; fire(ids[i < 0 ? 0 : (i + (id === 'act:next' ? 1 : n - 1)) % n]); }
   else if (id === 'act:tap') { if (cfg.src !== 'beat') setSrc('beat'); tap(); }
   else if (id === 'act:auto') auto.on ? stopAuto() : startAuto();
+  else if (id === 'act:autonext') autoNow();
 }
 const findTrig = (kind, val) => trigItems().find(it => getTrig(it.id)[kind] === val)?.id;
 let midi = null; const ccLast = {};
@@ -1756,50 +2009,83 @@ const intensity = lines => lines.reduce((s2, x) => s2 + (FXW[x.fx] ?? .5)*Math.m
 PRESETS.forEach(p => p.int = intensity(p.l.map(([band, fx, amt]) => ({band, fx, amt}))));
 const INT_LO = Math.min(...PRESETS.map(p => p.int)), INT_HI = Math.max(...PRESETS.map(p => p.int));
 const normInt = v => Math.max(0, Math.min(1, (v - INT_LO)/Math.max(.01, INT_HI - INT_LO)));
-const auto = {on:false, lastBar:null, lastSwitchBar:0, recent:[], pal:null, eS:0, eL:0, lastDropT:-1e9, pendingDrop:false, mangleUntil:0, savedMangle:null, rand:Math.random};
-$('#autoPool').innerHTML = [['all','All built-in looks'], ...CATS.map(c => [c, c + ' looks']), ['mine','My presets'], ['mix','Built-in and my presets']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+const auto = {on:false, lastBar:null, lastSwitchBar:0, nextIn:8, recent:[], pal:null, eS:0, eL:0, lastDropT:-1e9, pendingDrop:false, mangleUntil:0, savedMangle:null, rand:Math.random, tr:null, time:0, lastE:.5};
+$('#autoPool').innerHTML = [['all','All built-in looks'], ...CATS.map(c => [c, c + ' looks']), ['mine','My presets'], ['mix','Built-in and my presets'], ['picked','Looks I pick']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
 $('#autoColors').innerHTML = [['current','Keep my current colors'], ['own',"Each look's own colors"], ...Object.entries(PALETTES).map(([k, P]) => [k, P.name + ' palette'])].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+const builtItems = () => PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, cat:p.cat, l:p.l.map(([band, fx, amt]) => ({band, fx, amt})), glow:p.glow, grain:p.grain, pal:p.pal, int:normInt(p.int)}));
+const mineItems = () => store.presets.filter(p => p.cfg && Array.isArray(p.cfg.lines) && p.cfg.lines.length === 4).map(p => ({id:'preset:' + p.id, name:p.name, l:p.cfg.lines.map(x => ({band:x.band, fx:x.fx, amt:x.amt})), glow:p.cfg.glow, grain:p.cfg.grain, cols:p.cfg.lines.map(x => x.col), int:normInt(intensity(p.cfg.lines))}));
 function autoPool(){
-  const P = cfg.auto.pool;
-  const built = PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, cat:p.cat, l:p.l.map(([band, fx, amt]) => ({band, fx, amt})), glow:p.glow, grain:p.grain, pal:p.pal, int:normInt(p.int)}));
-  const mine = store.presets.filter(p => p.cfg && Array.isArray(p.cfg.lines) && p.cfg.lines.length === 4).map(p => ({id:'preset:' + p.id, name:p.name, l:p.cfg.lines.map(x => ({band:x.band, fx:x.fx, amt:x.amt})), glow:p.cfg.glow, grain:p.cfg.grain, cols:p.cfg.lines.map(x => x.col), int:normInt(intensity(p.cfg.lines))}));
-  return P === 'all' ? built : P === 'mine' ? mine : P === 'mix' ? built.concat(mine) : built.filter(x => x.cat === P);
+  const P = cfg.auto.pool, b = builtItems();
+  if (P === 'picked') { const set = new Set(cfg.auto.picks); return b.concat(mineItems()).filter(x => set.has(x.id)); }
+  return P === 'all' ? b : P === 'mine' ? mineItems() : P === 'mix' ? b.concat(mineItems()) : b.filter(x => x.cat === P);
 }
+function renderPicks(){
+  const set = new Set(cfg.auto.picks); let g = '';
+  const items = [...PRESETS.map((p, i) => ({id:'look:' + i, name:p.name, g:p.cat})), ...store.presets.map(p => ({id:'preset:' + p.id, name:p.name, g:'My presets'}))];
+  $('#pickList').innerHTML = items.map(it => (it.g !== g ? (g = it.g, `<div class="tg">${esc(g)}</div>`) : '') + `<label class="check"><input type="checkbox" data-id="${esc(it.id)}"${set.has(it.id) ? ' checked' : ''}>${esc(it.name)}</label>`).join('');
+}
+$('#pickBox').addEventListener('toggle', () => { if ($('#pickBox').open) renderPicks(); });
+$('#pickList').addEventListener('change', e => {
+  const c = e.target.closest('input[data-id]'); if (!c) return;
+  const set = new Set(cfg.auto.picks); c.checked ? set.add(c.dataset.id) : set.delete(c.dataset.id);
+  cfg.auto.picks = [...set];
+  if (set.size && cfg.auto.pool !== 'picked') { cfg.auto.pool = 'picked'; $('#autoPool').value = 'picked'; }
+  persist();
+});
+const tempoNow = () => cfg.src === 'song' && song && song.grid ? song.grid.bpm : clockOn() && mclk.bpm ? mclk.bpm : cfg.bpm;
+function planNext(){ const every = +cfg.auto.every; auto.nextIn = cfg.auto.vary === 'loose' ? Math.max(1, Math.round(every*(.5 + auto.rand()))) : every; }
 function capturePal(){ const c = cfg.auto.colors; auto.pal = c === 'current' ? {c:cfg.lines.map(l => l.col), ink:cfg.ink, bg:cfg.bgCol} : c === 'own' ? null : (PALETTES[c] || null); }
-function startAuto(){ auto.on = true; auto.lastBar = null; auto.recent = []; capturePal(); $('#autoBtn').textContent = 'Stop autopilot'; $('#autoBtn').classList.add('live'); toast('Autopilot on'); }
+function startAuto(){ auto.on = true; auto.lastBar = null; auto.recent = []; capturePal(); planNext(); $('#autoBtn').textContent = 'Stop autopilot'; $('#autoBtn').classList.add('live'); toast('Autopilot on'); }
 function stopAuto(){
-  auto.on = false;
+  auto.on = false; auto.tr = null;
   if (auto.savedMangle) { cfg.mangle = auto.savedMangle; auto.savedMangle = null; ui.fill(); }
   $('#autoBtn').textContent = 'Start autopilot'; $('#autoBtn').classList.remove('live'); $('#autoMsg').textContent = 'Off.'; toast('Autopilot off');
 }
 function autoSwitch(target, drop, bar){
-  const pool = autoPool(); if (!pool.length) return;
+  const A = cfg.auto, pool = autoPool();
+  if (!pool.length) { $('#autoMsg').textContent = 'No looks to choose from. Pick some looks, or change Looks from.'; return; }
+  const tgt = drop ? 1 : Math.max(0, Math.min(1, target + A.lean));
   const fresh = pool.filter(x => x.id !== cfg.look && !auto.recent.includes(x.id)), list = fresh.length ? fresh : pool;
   let best = list[0], bs = -1e9;
-  for (const x of list) { const sc = -Math.abs(x.int - target)*1.6 + auto.rand()*.45; if (sc > bs) { bs = sc; best = x; } }
+  for (const x of list) { const sc = -Math.abs(x.int - tgt)*A.match*3 + auto.rand()*.5; if (sc > bs) { bs = sc; best = x; } }
   auto.recent.push(best.id); while (auto.recent.length > Math.min(4, pool.length - 1)) auto.recent.shift();
-  best.l.forEach((x, k) => Object.assign(cfg.lines[k], {band:x.band, fx:x.fx, amt:x.amt}));
-  cfg.glow = best.glow ?? .35; if (best.grain != null) cfg.grain = best.grain;
-  if (auto.pal) applyPalette(auto.pal, auto.rand);
-  else if (best.pal) applyPalette(PALETTES[best.pal]);
-  else if (best.cols) best.cols.forEach((c, k) => cfg.lines[k].col = c);
-  if (drop && cfg.auto.mangle) {
-    if (!auto.savedMangle) auto.savedMangle = structuredClone(cfg.mangle);
-    cfg.mangle = {mode:pickR(['Twist','Kaleidoscope','Squash','Explode','Fuse','Liquify','Flag wave']), amt:.85, band:'kick'};
-    auto.mangleUntil = bar + 8;
+  const from = cfg.lines.map(l => l.col);
+  cfg.lines.forEach((l, k) => {
+    if (A.lock[k]) return;
+    const x = best.l[k];
+    if (A.chFx) Object.assign(l, {band:x.band, fx:x.fx, amt:x.amt});
+    if (A.chRate && cfg.src === 'beat') l.rate = auto.rand() < .4 ? 'pattern' : RATES[1 + Math.floor(auto.rand()*(RATES.length - 1))].id;
+  });
+  if (A.chGlow) { cfg.glow = best.glow ?? .35; if (best.grain != null) cfg.grain = best.grain; }
+  if (A.chCol) {
+    let cols = null, ink = null, bgc = null;
+    if (auto.pal) { cols = auto.pal.c.slice(); ink = auto.pal.ink; bgc = auto.pal.bg; if (A.shuffle) for (let k = 3; k > 0; k--) { const j2 = Math.floor(auto.rand()*(k + 1)); [cols[k], cols[j2]] = [cols[j2], cols[k]]; } }
+    else if (best.pal) { const P = PALETTES[best.pal]; cols = P.c.slice(); ink = P.ink; bgc = P.bg; }
+    else if (best.cols) cols = best.cols.slice();
+    if (cols) cfg.lines.forEach((l, k) => { if (!A.lock[k]) l.col = cols[k]; });
+    if (ink) cfg.ink = ink; if (bgc) cfg.bgCol = bgc;
   }
-  cfg.look = best.id; auto.lastSwitchBar = bar; persist(); ui.fill(); toast(best.name + (drop ? ' · drop' : ''));
+  if (drop && A.mangle) {
+    if (!auto.savedMangle) auto.savedMangle = structuredClone(cfg.mangle);
+    cfg.mangle = {...MG_DEFAULT, mode:pickR(['Twist','Kaleidoscope','Squash','Explode','Fuse','Liquify','Flag wave','Mirror']), amt:.85, band:'kick', punch:.8};
+    auto.mangleUntil = bar + +A.dropBars;
+  } else if (A.chWarp && !auto.savedMangle) {
+    cfg.mangle = auto.rand() < .5 ? {...MG_DEFAULT, ...randWarp(), amt:+(.3 + tgt*.7).toFixed(2)} : {...cfg.mangle, mode:'Off'};
+  }
+  if (A.trans !== 'cut') auto.tr = {t0:auto.time, dur:(A.trans === 'beat' ? 1 : 4)*60/tempoNow(), from, keep:A.lock.slice()};
+  cfg.look = A.chFx ? best.id : null; auto.lastSwitchBar = bar; planNext(); persist(); ui.fill(); toast(best.name + (drop ? ' · drop' : ''));
 }
 function autoStep(mp){
   if (!auto.on || !mp) return;
+  auto.lastE = mp.energy;
   if (auto.lastBar === null) { auto.lastBar = mp.bar; auto.lastSwitchBar = mp.bar; return; }
   if (mp.bar === auto.lastBar) return;
   auto.lastBar = mp.bar;
-  const drop = mp.drop || auto.pendingDrop; auto.pendingDrop = false;
+  const A = cfg.auto, drop = mp.drop || auto.pendingDrop; auto.pendingDrop = false;
   if (auto.savedMangle && mp.bar >= auto.mangleUntil) { cfg.mangle = auto.savedMangle; auto.savedMangle = null; ui.fill(); }
-  const every = +cfg.auto.every;
-  if (cfg.auto.drops && drop) return autoSwitch(1, true, mp.bar);
-  if (mp.bar - auto.lastSwitchBar >= every && (((mp.bar % every) + every) % every === 0 || mp.bar - auto.lastSwitchBar >= 2*every)) autoSwitch(mp.energy, false, mp.bar);
+  const every = +A.every, waited = mp.bar - auto.lastSwitchBar;
+  if (A.drops && drop) return autoSwitch(1, true, mp.bar);
+  if (waited >= auto.nextIn && (A.vary === 'loose' || ((mp.bar % every) + every) % every === 0 || waited >= 2*every)) autoSwitch(mp.energy, false, mp.bar);
 }
 function autoEnergy(dt, bands){
   const mix = bands ? bands[BI.mix].lvl : 0, nowS = performance.now()/1000;
@@ -1816,18 +2102,24 @@ function musicPos(now){
 }
 function autoStatus(now){
   if (!auto.on) return;
-  const mp = musicPos(now), every = +cfg.auto.every;
+  const mp = musicPos(now);
   let why = '';
   if (cfg.src === 'song') why = !song ? 'Load a song to start.' : !playing ? 'Waiting for you to press Play.' : !song.grid ? 'Still finding the tempo…' : `Song tempo about ${Math.round(song.grid.bpm)} BPM.`;
   else if (clockOn()) why = mclk.running ? `Following the DAW at ${mclk.bpm.toFixed(1)} BPM.` : 'Waiting for the DAW to play.';
   else if (cfg.src === 'beat') why = `Beat clock at ${cfg.bpm} BPM.`;
   else why = live ? `Live input, counting bars at ${cfg.bpm} BPM (tap to set).` : 'Start live input to begin.';
-  const left = mp && auto.lastBar !== null ? Math.max(1, every - (mp.bar - auto.lastSwitchBar)) : null;
-  $('#autoMsg').textContent = (left ? `Next change in ${left} bar${left > 1 ? 's' : ''}. ` : '') + why;
+  const left = mp && auto.lastBar !== null ? Math.max(1, auto.nextIn - (mp.bar - auto.lastSwitchBar)) : null;
+  $('#autoMsg').textContent = (left ? `Next change in ${left} bar${left > 1 ? 's' : ''}. ` : '') + why + (auto.savedMangle ? ' Drop warp on.' : '');
 }
+function autoNow(){ if (!auto.on) startAuto(); autoSwitch(auto.lastE ?? .5, false, auto.lastBar ?? 0); }
 $('#autoBtn').addEventListener('click', () => auto.on ? stopAuto() : startAuto());
-const ab = (id, key, isBool) => { const el = $('#' + id); el.addEventListener(isBool ? 'change' : 'input', () => { cfg.auto[key] = isBool ? el.checked : el.value; persist(); if (key === 'colors' && auto.on) capturePal(); }); };
-ab('autoEvery', 'every'); ab('autoPool', 'pool'); ab('autoColors', 'colors'); ab('autoDrops', 'drops', 1); ab('autoMangle', 'mangle', 1);
+$('#autoNow').addEventListener('click', autoNow);
+const ab = (id, key, kind) => { const el = $('#' + id); el.addEventListener(kind === 'b' ? 'change' : 'input', () => { cfg.auto[key] = kind === 'b' ? el.checked : kind === 'n' ? +el.value : el.value; persist(); if (key === 'colors' && auto.on) capturePal(); if (key === 'every' || key === 'vary') planNext(); }); };
+ab('autoEvery', 'every'); ab('autoVary', 'vary'); ab('autoPool', 'pool'); ab('autoTrans', 'trans'); ab('autoColors', 'colors'); ab('autoDropBars', 'dropBars');
+ab('autoMatch', 'match', 'n'); ab('autoLean', 'lean', 'n');
+ab('autoDrops', 'drops', 'b'); ab('autoMangle', 'mangle', 'b'); ab('autoShuffle', 'shuffle', 'b');
+['chFx','chCol','chGlow','chWarp','chRate'].forEach(k => ab(k, k, 'b'));
+[0,1,2,3].forEach(i => $('#lock' + i).addEventListener('change', e => { cfg.auto.lock[i] = e.target.checked; persist(); }));
 
 /* ui state */
 const ui = {
@@ -1836,12 +2128,15 @@ const ui = {
     for (const k of ['bgCol','ink','glow','size','sens','grain','bgDim','len','fps','bpm','bgZoom','bgX','bgY']) $('#' + k).value = cfg[k];
     $('#cropL').value = cfg.crop.l; $('#cropR').value = cfg.crop.r; $('#cropT').value = cfg.crop.t; $('#cropB').value = cfg.crop.b;
     $('#outline').checked = cfg.outline; $('#keepCol').checked = !!cfg.keepCol; $('#syncChk').checked = cfg.sync;
-    $('#mgMode').value = cfg.mangle.mode; $('#mgBand').value = cfg.mangle.band; $('#mgAmt').value = cfg.mangle.amt;
+    fillMg(); $('#bgFlip').checked = cfg.bgFlip;
     const T = cfg.txt;
     $('#txtTitle').value = T.title; $('#txtSub').value = T.sub; $('#txtFont').value = T.font; $('#txtColor').value = T.color; $('#txtSize').value = T.size; $('#txtY').value = T.y;
     $('#txtAlign').value = T.align; $('#txtLayer').value = T.layer; $('#txtReact').value = T.react; $('#txtBand').value = T.band; $('#txtSpacing').value = T.spacing; $('#txtUpper').checked = T.upper;
     const A = cfg.auto;
     $('#autoEvery').value = A.every; $('#autoPool').value = A.pool; $('#autoColors').value = A.colors; $('#autoDrops').checked = A.drops; $('#autoMangle').checked = A.mangle;
+    $('#autoVary').value = A.vary; $('#autoTrans').value = A.trans; $('#autoDropBars').value = A.dropBars; $('#autoMatch').value = A.match; $('#autoLean').value = A.lean; $('#autoShuffle').checked = A.shuffle;
+    for (const k of ['chFx','chCol','chGlow','chWarp','chRate']) $('#' + k).checked = A[k];
+    A.lock.forEach((v, i) => $('#lock' + i).checked = v);
     if (!$('#autoPool').value) $('#autoPool').value = A.pool = 'all';
     if (!$('#autoColors').value) $('#autoColors').value = A.colors = 'current';
     $('#batchPool').value = cfg.batch; $('#loopBars').value = cfg.loopBars; $('#loopFmt').value = cfg.loopFmt;
@@ -1861,6 +2156,7 @@ bind('batchPool', 'batch'); bind('loopBars', 'loopBars'); bind('loopFmt', 'loopF
 renderLooks();
 store.loadLocal(); renderPresets(); renderTrig();
 ui.fill(); setSrc(cfg.src);
+$('#mkCol').value = cfg.mk.col; if (!VIBES[cfg.mk.vibe]) cfg.mk.vibe = 'Chill'; $('#mkVibe').value = cfg.mk.vibe; makeLooks();
 store.connect();
 
 $('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) /^video\//.test(f.type) ? loadMedia(f) : loadSong(f); });
@@ -1961,7 +2257,7 @@ function tick(now){
   const v = vid();
   if (v && cfg.bg === 'media' && v.readyState >= 2 && (v.currentTime !== media.lastT || !v.paused)) { uploadBg(v); media.lastT = v.currentTime; }
   updateLines(live_st, bands, dt, Math.random, bc);
-  autoEnergy(dt, bands); autoStep(musicPos(now));
+  auto.time = now/1000; autoEnergy(dt, bands); autoStep(musicPos(now));
   if (now - lastStatus > 300) { lastStatus = now; autoStatus(now); syncStatus(); }
   live_st.focus = recording || perf ? -1 : focus;
   draw(live_st, now/1000);
@@ -2081,15 +2377,17 @@ $('#framesBtn').addEventListener('click', async () => {
   exporting = true; cancelFlag = false; setFixed(sz);
   const st = lineState(), an = cfg.src === 'song' ? new Analyzer(song.sr) : null, bc = new BeatClock();
   if (an) for (let t = Math.max(0, start - 1.5); t < start; t += 1/fps) an.step(songWin(t), 1/fps, cfg.sens);
-  const entries = [], v = cfg.bg === 'media' ? vid() : null, synced = vidSynced() && cfg.src === 'song';
+  const entries = [], v = cfg.bg === 'media' && !(media && media.live) ? vid() : null, synced = vidSynced() && cfg.src === 'song', liveV = cfg.bg === 'media' && media && media.live ? media.el : null;
   if (v) v.pause();
   try {
     for (let k = 0; k < n && !cancelFlag; k++) {
       const t = start + k/fps;
       if (an) an.step(songWin(t), 1/fps, cfg.sens); else bc.step(t, cfg.bpm);
       updateLines(st, an ? an.b : bc.b, 1/fps, Math.random, an ? null : bc);
+      auto.time = t;
       if (auto.on) autoStep(an ? songBar(t) : {bar:Math.floor(bc.B/4), energy:.45 + .35*Math.sin(Math.floor(bc.B/4)*1.7), drop:false});
       if (v) { await seekVideo(v, synced ? Math.min(t, v.duration || t) : t % (v.duration || 1)); uploadBg(v); }
+      else if (liveV) uploadBg(liveV);
       draw(st, t);
       const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
       const u8 = new Uint8Array(await blob.arrayBuffer());
@@ -2151,10 +2449,10 @@ async function exportLoop(){
   const canVideo = 'VideoEncoder' in window && 'VideoFrame' in window && window.Mp4Muxer;
   const asVideo = cfg.loopFmt === 'video' && canVideo;
   exporting = true; cancelFlag = false; setFixed(sz);
-  const v = cfg.bg === 'media' ? vid() : null; if (v) v.pause();
+  const v = cfg.bg === 'media' && !(media && media.live) ? vid() : null, liveV = cfg.bg === 'media' && media && media.live ? media.el : null; if (v) v.pause();
   const mk = () => { const S = {st:lineState(), an:useSong ? new Analyzer(song.sr) : null, bc:new BeatClock(), rand:seeded(9173)}; if (S.an) for (let t = Math.max(0, start - 1.5); t < start; t += 1/fps) S.an.step(songWin(t), 1/fps, cfg.sens); return S; };
   const step = (S, t) => { if (S.an) S.an.step(songWin(start + t), 1/fps, cfg.sens); else S.bc.step(t, bpm); updateLines(S.st, S.an ? S.an.b : S.bc.b, 1/fps, S.rand, S.an ? null : S.bc); };
-  const render = async (S, t) => { if (v) { await seekVideo(v, (start + t) % (v.duration || 1)); uploadBg(v); } draw(S.st, start + t); };
+  const render = async (S, t) => { if (v) { await seekVideo(v, (start + t) % (v.duration || 1)); uploadBg(v); } else if (liveV) uploadBg(liveV); draw(S.st, start + t); };
   const out = document.createElement('canvas'); out.width = sz[0]; out.height = sz[1];
   const og = out.getContext('2d');
   const A = [], B = [], frames = [];

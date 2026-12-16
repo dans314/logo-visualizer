@@ -12,6 +12,8 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 - Autopilot that changes looks on bar lines and drops while keeping one color palette
 - Key and MIDI triggers, and DAW sync over MIDI clock (for example from Bitwig)
 - Exports: video with audio, transparent video (Chrome), PNG frames, stills, batches and seamless loops
+- Live camera or captured screen/tab as the background, and a look maker that builds looks from one color and a vibe
+- Two stacked Mangle warps that can bend the background too
 
 ## Good to know
 
