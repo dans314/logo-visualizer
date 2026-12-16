@@ -14,7 +14,7 @@ cp dist/index.html ../index.html
 | `parts/head.html` | Page head, all CSS, and the markup (top bar, stage, side rail, every section) |
 | `parts/phone.html` | The phone camera page (opened from the QR code as `?phone=<id>`) |
 | `parts/font.html` | Neue Haas Display Light, embedded (licensed by the owner for this use) |
-| `parts/libs.html` | mp4-muxer 5.2.2 (MIT), for MP4 loop export |
+| `parts/libs.html` | mp4-muxer 5.2.2 and webm-muxer 5.1.4 (both MIT), for MP4 loops and for MP4 / MKV recording in browsers whose recorder can't make them |
 | `parts/config.js` | Looks, palettes, effects, warps, fonts, default settings and saving |
 | `parts/webgl.js` | WebGL2 setup and the fragment shader that draws the four strokes |
 | `parts/analysis.js` | FFT, the six sound bands, beat clock, DAW tracks, per-line state |

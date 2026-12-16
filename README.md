@@ -35,4 +35,4 @@ The text layer includes Neue Haas Display Light by Commercial Type, used under t
 
 Loads [PeerJS](https://github.com/peers/peerjs) (MIT) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) from jsDelivr when you use the phone camera.
 
-Includes [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT License).
+Includes [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and [webm-muxer](https://github.com/Vanilagy/webm-muxer) by Vanilagy (MIT License).
