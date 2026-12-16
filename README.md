@@ -17,6 +17,7 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 - Live-show tools: set list with clicker support (Page Up/Page Down), blackout, a second output window for a projector, MIDI knob mapping, and autopilot that starts and stops with your DAW
 - Per-part reactions to separate DAW tracks: over MIDI (one MIDI channel per track) or over audio (each stereo pair of a multichannel loopback device such as BlackHole 16ch is its own bus)
 - A loop library export: your presets at several tempos, as seamless MP4 loops in one zip
+- Your phone as a wireless camera: scan the QR code under Style, tap Start camera, and the phone's camera becomes the background. The video goes straight from phone to computer over WebRTC; the free PeerJS service only introduces the two devices.
 
 ## Good to know
 
@@ -30,5 +31,7 @@ An audio-reactive version of the logo. Each of the four strokes reacts to its ow
 Replace `index.html` with a newer version. The link stays the same.
 
 The text layer includes Neue Haas Display Light by Commercial Type, used under the owner's license.
+
+Loads [PeerJS](https://github.com/peers/peerjs) (MIT) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) from jsDelivr when you use the phone camera.
 
 Includes [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT License).
