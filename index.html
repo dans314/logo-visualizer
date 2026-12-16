@@ -76,7 +76,9 @@ body:not(.src-beat) .lc .rate{display:none}
 .btn.live{background:var(--acc);border-color:var(--acc);color:#fff}
 .seg.small button{min-height:34px;padding:6px 10px}
 #mgLayer button{flex:1}
-.maker{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px}
+.maker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+.maker .btn{grid-column:1/-1}
+.maker .hexpair input[type=color]{flex:none;width:56px}
 .checks{display:flex;flex-wrap:wrap;gap:0 16px}
 .checks .check{min-height:36px}
 .picks{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--well)}
@@ -103,6 +105,10 @@ body:not(.src-beat) .rate2{display:none}
 .lc label,.row label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}
 select{min-height:40px;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:15px}
 input[type=color]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--well);padding:3px;cursor:pointer}
+.hexpair{display:flex;gap:6px;min-width:0}
+.hexpair input[type=color]{flex:1;min-width:40px;width:auto}
+input.hex{flex:none;width:94px;min-height:40px;border-radius:8px;padding:0 8px;font:16px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);text-transform:lowercase}
+input.hex.bad{border-color:#e0605a;outline-color:#e0605a}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
 .check{flex-direction:row!important;align-items:center;gap:10px!important;min-height:40px;color:var(--ink)!important;font-size:14px!important;cursor:pointer}
 .check input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
@@ -380,7 +386,7 @@ body.perf.ui .exit{opacity:1}
       </div>
       <div class="row">
         <label>Font<select id="txtFont"></select></label>
-        <label>Color<input type="color" id="txtColor"></label>
+        <label>Color<input type="color" id="txtColor" aria-label="Text color"></label>
       </div>
       <div class="row">
         <label>Size<input type="range" id="txtSize" min="2" max="20" step="0.1"></label>
@@ -2346,6 +2352,44 @@ const ui = {
   }
 };
 bind('batchPool', 'batch'); bind('loopBars', 'loopBars'); bind('loopFmt', 'loopFmt');
+
+/* hex code field next to every color picker: type #a8d8d6, a8d8d6 or #abc */
+const normHex = v => { const m = String(v).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return null; const h = m[1].toLowerCase(); return '#' + (h.length === 3 ? h.replace(/./g, c => c + c) : h); };
+const VALUE = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+function addHex(inp){
+  if (inp.dataset.hex) return; inp.dataset.hex = '1';
+  const wrap = document.createElement('span'); wrap.className = 'hexpair';
+  inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+  const t = document.createElement('input');
+  Object.assign(t, {type:'text', className:'hex', maxLength:7, spellcheck:false, autocomplete:'off', placeholder:'#ffffff'});
+  t.setAttribute('autocapitalize', 'off'); t.setAttribute('inputmode', 'text');
+  const ln = inp.closest('.ln'), lb = inp.closest('label');
+  const own = inp.getAttribute('aria-label') || (lb ? lb.textContent.trim() : 'Color');
+  const name = ln ? ln.querySelector('b').textContent + ' ' + own.toLowerCase() : own;
+  t.setAttribute('aria-label', name + ' hex code'); t.title = 'Type a hex color code, then press Enter';
+  wrap.appendChild(t);
+  const cur = () => VALUE.get.call(inp);
+  const show = () => { if (document.activeElement !== t) { t.value = cur(); t.classList.remove('bad'); } };
+  /* code that sets the picker (looks, presets, autopilot, dice) updates the field too */
+  Object.defineProperty(inp, 'value', {configurable:true, get(){ return VALUE.get.call(this); }, set(v){ VALUE.set.call(this, v); show(); }});
+  inp.addEventListener('input', show);
+  const apply = h => { if (h === cur()) return; VALUE.set.call(inp, h); inp.dispatchEvent(new Event('input', {bubbles:true})); inp.dispatchEvent(new Event('change', {bubbles:true})); };
+  t.addEventListener('input', () => {
+    const raw = t.value.trim().replace(/^#/, ''), h = normHex(t.value);
+    t.classList.toggle('bad', raw.length > 0 && !/^[0-9a-f]*$/i.test(raw));
+    if (h && raw.length === 6) apply(h); // full codes apply as you type; short ones on Enter
+  });
+  const commit = () => { const h = normHex(t.value); if (h) apply(h); t.value = cur(); t.classList.remove('bad'); };
+  t.addEventListener('change', commit); t.addEventListener('blur', commit);
+  t.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); t.select(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); t.value = cur(); t.classList.remove('bad'); t.blur(); }
+  });
+  t.addEventListener('focus', () => t.select());
+  show();
+}
+document.querySelectorAll('input[type=color]').forEach(addHex);
+
 renderLooks();
 store.loadLocal(); renderPresets(); renderTrig(); renderSet();
 ui.fill(); setSrc(cfg.src);
